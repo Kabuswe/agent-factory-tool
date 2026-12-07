@@ -8,7 +8,7 @@ import subprocess
 import sys
 from datetime import datetime, timezone
 
-from . import claudex, codex, paths, runstate, status, tags
+from . import claudex, codex, paths, runstate, setup, status, tags
 
 
 
@@ -97,7 +97,8 @@ def check(config, root=None):
 
 	if os.name == "nt" and not config["claudex"]["command"] and not shutil.which("claudex"):
 
-		claudex_fix = f'wsl.exe -d {config["claudex"]["wsl_distro"]} -e bash -lc "{claudex_fix}"'
+		distro = config["claudex"].get("wsl_distro")
+		claudex_fix = f'wsl.exe {"-d " + distro + " " if distro else ""}-e bash -lc "{claudex_fix}"'
 
 	add("claudex", "pass" if version_ok else "fail", "version >= 0.15.0" if version_ok else "missing, unreachable or outdated", claudex_fix)
 
@@ -138,6 +139,10 @@ def check(config, root=None):
 		state = runstate.read_json(directory / "state.json")
 
 		add("machine", "pass" if directory.is_dir() else "fail", "identity present" if directory.is_dir() else "metadata directory missing", "python af.py init")
+
+		salt_state, salt_detail = setup.salt_status(root, directory.name, config["projects"].get("salt"))
+
+		add("salt", salt_state, salt_detail, "python af.py init  (on a second machine, first copy ~/.agent-factory/config.toml from the first)")
 	except (OSError, ValueError, KeyError):
 		add("machine", "fail", "machine not initialized", "python af.py init")
 

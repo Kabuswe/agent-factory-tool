@@ -4,7 +4,7 @@ import re
 import subprocess
 from pathlib import Path
 
-from . import paths
+from . import paths, setup
 
 TEMPLATE = Path(__file__).resolve().parent.parent / "templates" / "data-repo"
 SETUP_HINT = "No data repo set up. Run: python af.py init --data <folder>"
@@ -43,23 +43,7 @@ def _tool_identity():
 def remember(path):
 	"""Write [data] path into the local config, keeping everything else."""
 
-	local = paths.home() / "config.toml"
-
-	local.parent.mkdir(parents=True, exist_ok=True)
-
-	text = local.read_text(encoding="utf-8-sig") if local.exists() else ""
-	line = f"path = '{path.as_posix()}'"
-	section = re.search(r"(?ms)^\[data\]\s*$(.*?)(?=^\[|\Z)", text)
-
-	if section and re.search(r"(?m)^path\s*=.*$", section[1]):
-		body = re.sub(r"(?m)^path\s*=.*$", line, section[1], count=1)
-		text = text[:section.start(1)] + body + text[section.end(1):]
-	elif section:
-		text = text[:section.end(0)].rstrip("\n") + "\n" + line + "\n" + text[section.end(0):]
-	else:
-		text = (text.rstrip("\n") + "\n\n" if text.strip() else "") + "[data]\n" + line + "\n"
-
-	local.write_text(text, encoding="utf-8", newline="\n")
+	setup.set_local("data", "path", Path(path).resolve().as_posix())
 
 
 

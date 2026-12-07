@@ -1,6 +1,7 @@
 [claudex]
 command = []
-wsl_distro = "Debian"
+# Empty uses your default WSL distro.
+wsl_distro = ""
 timeout_s = 900
 
 [export]

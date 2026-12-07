@@ -5,7 +5,7 @@ import argparse
 import json
 import sys
 
-from agent_factory import baseline, candidates, config, count, datarepo, doctor, export, guidance, ingest, inventory, paths, reconcile, release, render, runstate, schedule, skill_traces, status, triage, weekly
+from agent_factory import baseline, candidates, config, count, datarepo, doctor, export, guidance, ingest, inventory, paths, reconcile, release, render, runstate, schedule, setup, skill_traces, status, triage, weekly
 
 STAGES = [export.capture, status.generate]
 
@@ -106,7 +106,8 @@ def main(argv=None):
 
 		if args.command in ("init", "doctor"):
 			if args.command == "init":
-				paths.initialize(root)
+				machine = paths.initialize(root)
+				first_run = {**setup.ensure_salt(root, machine), **setup.ensure_claudex_config(settings)}
 
 				if args.install_schedule:
 					schedule.install(settings, paths.repo_root())
@@ -118,7 +119,7 @@ def main(argv=None):
 			if args.command == "init":
 
 				command = schedule.preview(settings, paths.repo_root())
-				result = {"checks": checks, "schedule_command": command, "data": created}
+				result = {"checks": checks, "schedule_command": command, "data": created, "setup": first_run}
 
 				text += "\nSchedule command (explicit installation only):\n" + command
 

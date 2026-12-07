@@ -9,7 +9,8 @@ import subprocess
 
 def wsl_command(distro):
 	# `wsl -e claudex` skips the login shell, so ~/.local/bin and ~/.cargo/bin are not on PATH.
-	return ["wsl.exe", "-d", distro, "-e", "bash", "-lc", 'exec claudex "$@"', "claudex"]
+	# An empty distro means your default WSL distro.
+	return ["wsl.exe", *(["-d", distro] if distro else []), "-e", "bash", "-lc", 'exec claudex "$@"', "claudex"]
 
 
 

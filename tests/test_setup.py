@@ -1,0 +1,129 @@
+"""init creates the salt, checks it matches across machines, and writes claudex's config in WSL."""
+
+import json
+import os
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+from agent_factory import claudex, config, paths, setup
+
+
+
+class SetupTests(unittest.TestCase):
+	def setUp(self):
+
+		temporary = tempfile.TemporaryDirectory(prefix="af-setup-")
+
+		self.addCleanup(temporary.cleanup)
+
+		self.base = Path(temporary.name)
+		self.local = self.base / "home"
+		self.root = self.base / "data"
+
+		self.enterContext(patch.dict(os.environ, {"AF_HOME": str(self.local)}))
+
+		(self.root / "machines").mkdir(parents=True)
+
+
+
+	def salt(self):
+		return paths.read_toml(self.local / "config.toml")["projects"]["salt"]
+
+
+
+	def test_first_machine_gets_a_salt_and_a_check(self):
+		self.assertEqual(setup.ensure_salt(self.root, "machine-a"), {"salt": "created"})
+
+		salt = self.salt()
+
+		self.assertEqual(len(salt), 64)
+		self.assertEqual(json.loads((self.root / "machines" / "machine-a" / setup.SALT_CHECK).read_text())["check"], setup.fingerprint(salt))
+		self.assertEqual(setup.ensure_salt(self.root, "machine-a"), {"salt": "kept"})
+		self.assertEqual(self.salt(), salt)
+
+
+
+	def test_second_machine_must_copy_the_salt(self):
+		setup.ensure_salt(self.root, "machine-a")
+
+		(self.local / "config.toml").write_text("", encoding="utf-8")
+
+		result = setup.ensure_salt(self.root, "machine-b")
+
+		self.assertEqual(result["salt"], "missing")
+		self.assertIn("copy", result["detail"])
+		self.assertFalse((self.local / "config.toml").read_text().strip())
+
+
+
+	def test_doctor_flags_default_and_mismatched_salts(self):
+		self.assertEqual(setup.salt_status(self.root, "machine-a", "agent-factory")[0], "fail")
+
+		setup.ensure_salt(self.root, "machine-a")
+
+		salt = self.salt()
+
+		self.assertEqual(setup.salt_status(self.root, "machine-b", salt), ("pass", "private salt set"))
+		self.assertEqual(setup.salt_status(self.root, "machine-b", "f" * 64), ("fail", "salt differs from machine-a"))
+
+
+
+	def test_set_local_keeps_other_sections(self):
+		self.local.mkdir()
+
+		(self.local / "config.toml").write_text("[schedule]\npaused = true\n\n[projects]\nallow = []\n", encoding="utf-8")
+
+		setup.set_local("projects", "salt", "abc")
+		setup.set_local("projects", "salt", "def")
+
+		settings = paths.read_toml(self.local / "config.toml")
+
+		self.assertEqual(settings, {"schedule": {"paused": True}, "projects": {"allow": [], "salt": "def"}})
+
+
+
+	def test_wsl_path(self):
+		self.assertEqual(setup.wsl_path(r"C:\Users\you\.claude\projects"), "/mnt/c/Users/you/.claude/projects")
+
+
+
+	def test_claudex_config_lists_existing_folders_only(self):
+		user = self.base / "user"
+
+		(user / ".claude" / "projects").mkdir(parents=True)
+
+		(user / ".codex" / "sessions").mkdir(parents=True)
+
+		providers = setup.claudex_config(user)["providers"]
+
+		self.assertEqual(sorted(providers), ["claude", "codex"])
+		self.assertEqual(len(providers["codex"]["session_dirs"]), 1)
+
+
+
+	def test_claudex_config_written_once_in_default_distro(self):
+		settings = config.load()
+		calls = []
+
+		def run(args, **kwargs):
+			calls.append((args, kwargs["input"]))
+
+			return subprocess.CompletedProcess(args, 3 if len(calls) > 1 else 0)
+
+		with patch.object(setup.os, "name", "nt"):
+			first = setup.ensure_claudex_config(settings, self.base, run=run)
+			second = setup.ensure_claudex_config(settings, self.base, run=run)
+
+		self.assertEqual(first["claudex_config"], "written")
+		self.assertEqual(second, {"claudex_config": "kept"})
+		self.assertEqual(calls[0][0][:2], ["wsl.exe", "-e"])
+		self.assertIn("test -e ~/.claudex/config.json", calls[0][0][-1])
+
+
+
+	def test_claudex_runs_in_the_default_distro_unless_set(self):
+		self.assertEqual(claudex.wsl_command("")[:3], ["wsl.exe", "-e", "bash"])
+		self.assertEqual(claudex.wsl_command("Ubuntu")[:3], ["wsl.exe", "-d", "Ubuntu"])
