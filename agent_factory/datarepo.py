@@ -89,18 +89,25 @@ def create(path) -> dict:
 	remember(path)
 
 	committed = False
+	steps = []
 
 	if created:
 		_git(path, "add", "--", *created)
 
 		committed = _git(path, "commit", "--quiet", "-m", "af: create data repo", "--", *created).returncode == 0
 
+		if not committed:
+			steps.append(f"Set your git name and email, then commit: git -C \"{path}\" commit -m \"af: create data repo\"")
+
 	has_remote = bool(_git(path, "remote").stdout.strip())
+
+	if not has_remote:
+		steps.append(f"Create a private remote: gh repo create agent-guidance --private --source \"{path}\" --push")
 
 	return {
 		"data": str(path),
 		"created": created,
 		"committed": committed,
 		"remote": has_remote,
-		"next": None if has_remote else f"Create a private remote: gh repo create agent-guidance --private --source \"{path}\" --push",
+		"next": " Then: ".join(steps) or None,
 	}

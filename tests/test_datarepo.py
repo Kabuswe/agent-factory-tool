@@ -124,11 +124,17 @@ class DataRepoTests(unittest.TestCase):
 
 
 	def test_init_writes_machine_data_outside_the_tool(self):
-		settings = config.load()
-		settings["claudex"]["command"] = [sys.executable, str(SOURCE / "tests" / "fake_claudex.py")]
-		settings["extract"]["gh_command"] = [sys.executable, str(SOURCE / "tests" / "fake_gh.py")]
+		real_load = config.load
 
-		with patch.object(config, "load", return_value=settings), contextlib.redirect_stdout(io.StringIO()) as output:
+		def settings(*args):
+			# Built fresh on every call, so init's reload sees the new salt.
+			loaded = real_load()
+			loaded["claudex"]["command"] = [sys.executable, str(SOURCE / "tests" / "fake_claudex.py")]
+			loaded["extract"]["gh_command"] = [sys.executable, str(SOURCE / "tests" / "fake_gh.py")]
+
+			return loaded
+
+		with patch.object(config, "load", side_effect=settings), contextlib.redirect_stdout(io.StringIO()) as output:
 			af.main(["init", "--data", str(self.data), "--json"])
 
 		result = json.loads(output.getvalue())
@@ -138,3 +144,27 @@ class DataRepoTests(unittest.TestCase):
 		self.assertTrue((self.data / "machines" / machine).is_dir())
 		self.assertFalse((paths.repo_root() / "machines").exists())
 		self.assertIn({"check": "data repo", "status": "pass", "detail": f"data in {self.data.resolve()}", "fix": "python af.py init --data <folder>"}, result["checks"])
+		self.assertEqual(result["setup"]["salt"], "created")
+		self.assertEqual([check["status"] for check in result["checks"] if check["check"] == "salt"], ["pass"])
+
+		with patch.object(config, "load", side_effect=settings), contextlib.redirect_stdout(io.StringIO()):
+			af.main(["status"])
+
+		text = (self.data / "STATUS.md").read_text(encoding="utf-8")
+
+		self.assertIn("## Guidance in use", text)
+		self.assertNotIn("Unavailable", text)
+
+
+
+	def test_failed_first_commit_says_what_to_do(self):
+		with patch.dict(os.environ, {"GIT_AUTHOR_EMAIL": "", "GIT_COMMITTER_EMAIL": "", "EMAIL": ""}):
+			os.environ.pop("GIT_AUTHOR_NAME")
+			os.environ.pop("GIT_COMMITTER_NAME")
+			os.environ.pop("GIT_AUTHOR_EMAIL")
+			os.environ.pop("GIT_COMMITTER_EMAIL")
+
+			result = datarepo.create(self.data)
+
+		if not result["committed"]:
+			self.assertIn("Set your git name and email", result["next"])

@@ -5,7 +5,8 @@ import subprocess
 from collections import Counter
 from datetime import datetime, timedelta, timezone
 
-from . import approvals, candidates, gitsync, guidance, ingest, paths, runstate, spend, usage
+from . import approvals, candidates, gitsync, guidance, ingest, paths, runstate, spend
+from . import usage as guidance_usage
 
 
 
@@ -100,7 +101,7 @@ def generate(root=None):
 			lines.append(f"{item['id']}: {item['held_reason']}")
 
 	try:
-		lines.extend(["", "## Guidance in use", usage.markdown(usage.report(root))])
+		lines.extend(["", "## Guidance in use", guidance_usage.markdown(guidance_usage.report(root))])
 	except Exception as exc:
 		lines.extend(["", "## Guidance in use", f"Unavailable ({type(exc).__name__})"])
 

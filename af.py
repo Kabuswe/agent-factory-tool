@@ -108,6 +108,8 @@ def main(argv=None):
 			if args.command == "init":
 				machine = paths.initialize(root)
 				first_run = {**setup.ensure_salt(root, machine), **setup.ensure_claudex_config(settings)}
+				# The salt may be new; doctor must see it.
+				settings = config.load()
 
 				if args.install_schedule:
 					schedule.install(settings, paths.repo_root())
