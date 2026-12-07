@@ -17,7 +17,7 @@ from pathlib import Path
 from unittest.mock import Mock, call, patch
 
 import af
-from agent_factory import approvals, candidates, claude, codex, config, count, digest, doctor, export, gitsync, ingest, inventory, paths, privacy, release, runstate, schedule, spend, stage, status, tags, triage
+from agent_factory import approvals, candidates, claude, codex, config, count, digest, doctor, export, gitsync, ingest, inventory, paths, privacy, release, runstate, schedule, spend, stage, status, tags, triage, usage
 
 SOURCE = Path(__file__).resolve().parent.parent
 
@@ -2827,7 +2827,7 @@ class WeeklyTests(ExtractCase):
 	def record_steps(self, **results):
 
 		stack = ExitStack()
-		operations = {approvals: ("settle", "open_or_update"), inventory: ("refresh",), triage: ("baseline",), tags: ("retag_other", "build_vocabulary", "assign", "propose"), count: ("tally",), candidates: ("extract",), ingest: ("run",), status: ("generate",)}
+		operations = {approvals: ("settle", "open_or_update"), inventory: ("refresh",), triage: ("baseline",), tags: ("retag_other", "build_vocabulary", "assign", "propose"), count: ("tally",), usage: ("weekly",), candidates: ("extract",), ingest: ("run",), status: ("generate",)}
 
 		def record(name):
 			def work(*args, **kwargs):
@@ -2847,7 +2847,7 @@ class WeeklyTests(ExtractCase):
 
 			return record(name)()
 
-		names = {"open_or_update": "approvals", "refresh": "inventory", "baseline": "triage", "retag_other": "retag", "build_vocabulary": "vocabulary", "tally": "count", "run": "ingest", "generate": "status"}
+		names = {"open_or_update": "approvals", "refresh": "inventory", "baseline": "triage", "retag_other": "retag", "build_vocabulary": "vocabulary", "tally": "count", "weekly": "usage", "run": "ingest", "generate": "status"}
 
 		for module, attributes in operations.items():
 			for attribute in attributes:
@@ -2866,7 +2866,7 @@ class WeeklyTests(ExtractCase):
 
 			result = self.weekly.run(self.config, self.root)
 
-		self.assertEqual(self.steps, ["settle", "pull", "retag", "inventory", "triage", "vocabulary", "assign", "propose", "count", "extract", "publish", "ingest", "approvals", "status"])
+		self.assertEqual(self.steps, ["settle", "pull", "retag", "inventory", "triage", "vocabulary", "assign", "propose", "count", "usage", "extract", "publish", "ingest", "approvals", "status"])
 		self.assertEqual(list(result), self.steps)
 		self.assertTrue(runstate.read_json(self.directory / "state.json")["last_success"]["weekly"])
 
@@ -2904,7 +2904,7 @@ class WeeklyTests(ExtractCase):
 		self.assertEqual(result["assign"]["stopped"], "cap")
 		self.assertNotIn("propose", self.steps)
 		self.assertNotIn("extract", self.steps)
-		self.assertEqual(self.steps[-5:], ["count", "publish", "ingest", "approvals", "status"])
+		self.assertEqual(self.steps[-6:], ["count", "usage", "publish", "ingest", "approvals", "status"])
 
 
 

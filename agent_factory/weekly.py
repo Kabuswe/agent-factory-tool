@@ -3,7 +3,7 @@
 import uuid
 from functools import partial
 
-from . import approvals, candidates, count, gitsync, ingest, inventory, paths, runstate, status, tags, triage
+from . import approvals, candidates, count, gitsync, ingest, inventory, paths, runstate, status, tags, triage, usage
 
 
 
@@ -119,6 +119,7 @@ def run(config, root, *, no_commit=False, limit=None) -> dict:
 		("assign", partial(tags.assign, config, root, lock=False, limit=limit), None),
 		("propose", partial(tags.propose, config, root, lock=False), None),
 		("count", partial(count.tally, config, root, lock=False), None),
+		("usage", partial(usage.weekly, config, root), None),
 		("extract", partial(candidates.extract, config, root, lock=False), None),
 		("publish", sync, git_skip),
 		("ingest", partial(ingest.run, config, root), git_skip),

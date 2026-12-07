@@ -5,7 +5,7 @@ import argparse
 import json
 import sys
 
-from agent_factory import baseline, candidates, config, count, datarepo, doctor, export, guidance, ingest, inventory, paths, reconcile, release, render, runstate, schedule, setup, skill_traces, status, triage, weekly
+from agent_factory import baseline, candidates, config, count, datarepo, doctor, export, guidance, ingest, inventory, paths, reconcile, release, render, runstate, schedule, setup, skill_traces, status, triage, usage, weekly
 
 STAGES = [export.capture, status.generate]
 
@@ -15,7 +15,7 @@ def main(argv=None):
 
 	parser = argparse.ArgumentParser(description="Local session capture with content-free git metadata")
 
-	parser.add_argument("command", choices=("init", "doctor", "export", "status", "run", "triage", "inventory", "extract", "ingest", "weekly", "lint", "render", "sync", "skill-traces"))
+	parser.add_argument("command", choices=("init", "doctor", "export", "status", "run", "triage", "inventory", "extract", "ingest", "weekly", "lint", "render", "sync", "skill-traces", "usage"))
 
 	parser.add_argument("--json", action="store_true")
 
@@ -170,6 +170,13 @@ def main(argv=None):
 			print(json.dumps({"problems": problems}) if args.json else "\n".join(problems) or "guidance passes lint")
 
 			return int(bool(problems))
+		elif args.command == "usage":
+
+			report = usage.report(root)
+
+			print(json.dumps(report) if args.json else usage.markdown(report))
+
+			return 0
 		elif args.command == "render":
 
 			result = render.render(settings, root, apply=args.apply)
