@@ -1,8 +1,25 @@
 # agent-factory
 
-agent-factory learns from your coding-agent sessions and turns repeated patterns into guidance for your agents. It covers Claude Code, Codex, Copilot CLI, VS Code Copilot and Gemini sessions.
+**Stop telling your coding agents the same thing twice.**
 
-- **Daily:** captures new sessions from each machine with [claudex](https://github.com/utensils/claudex). Raw transcripts stay on the machine. Only metadata goes to git.
+agent-factory reads your past Claude Code, Codex, GitHub Copilot and Gemini CLI sessions, finds the corrections you keep repeating, and turns them into short rules and skills for your agents: `CLAUDE.md`, `AGENTS.md`, `GEMINI.md` and agent skills. You review every change in a pull request before any agent sees it.
+
+## Why
+
+You correct your agent: "run the tests before saying it's done." Next week, in another session or another agent, you say it again. Lessons from one session don't carry over to the next, to another agent, or to your other machines.
+
+agent-factory closes that loop:
+
+- **Learns from real sessions.** Every proposed rule shows its evidence: how many sessions and projects it came from. Weak patterns wait until they recur.
+- **Works across agents.** One set of lessons, written into each agent's own instruction file and skills folder for Claude Code, Codex and Gemini CLI. Copilot gets a ready file to copy.
+- **Works across machines.** Evidence from every machine is merged before anything is proposed.
+- **You stay in control.** Nothing reaches your agents until you merge the approval PR. Edit or delete any line first.
+- **Stays small.** At most 12 always-on rules (about 500 tokens per agent) and 8 on-demand skills, so your context isn't flooded.
+- **Private by default.** Raw transcripts never leave the machine. Git only gets IDs, counts, hashes and short summaries.
+
+## How it works
+
+- **Daily:** captures new sessions on each machine with [claudex](https://github.com/utensils/claudex). Raw transcripts stay on the machine. Only metadata goes to git.
 - **Weekly:** triages and tags sessions, then drafts and checks candidate rules. It merges evidence from every machine and opens one **approval PR** that changes `guidance/`.
 - **You approve** by merging that PR. You can edit or delete any line first.
 - **You apply** approved guidance to Claude, Codex and Gemini with `render --apply` or `sync --apply`.
@@ -206,3 +223,7 @@ Override any key from [config/defaults.toml](config/defaults.toml) in `~/.agent-
 - Never commit `~/.agent-factory/config.toml`, and keep `AF_HOME` outside this checkout.
 
 Recovery steps for every failure mode: [docs/setup.md#recovery](docs/setup.md#recovery).
+
+## Something not working the way you want?
+
+[Open an issue](../../issues/new). Say what you expected and what happened. For setup problems, paste the output of `py -3.11 af.py doctor --json`. Requests are welcome too.
