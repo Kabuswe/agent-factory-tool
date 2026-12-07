@@ -1,0 +1,20 @@
+{
+	"type": "object",
+	"additionalProperties": false,
+	"required": ["pairs"],
+	"properties": {
+		"pairs": {
+			"type": "array",
+			"items": {
+				"type": "object",
+				"additionalProperties": false,
+				"required": ["n", "verdict", "why"],
+				"properties": {
+					"n": {"type": "integer", "minimum": 1},
+					"verdict": {"enum": ["duplicate", "subsumed", "subsumes", "conflicts", "distinct"]},
+					"why": {"type": "string"}
+				}
+			}
+		}
+	}
+}

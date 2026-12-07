@@ -1,0 +1,50 @@
+{
+	"type": "object",
+	"additionalProperties": false,
+	"required": [
+		"proposals"
+	],
+	"properties": {
+		"proposals": {
+			"type": "array",
+			"items": {
+				"type": "object",
+				"additionalProperties": false,
+				"required": [
+					"id",
+					"label",
+					"definition",
+					"polarity",
+					"members"
+				],
+				"properties": {
+					"id": {
+						"type": "string",
+						"pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+						"maxLength": 48
+					},
+					"label": {
+						"type": "string"
+					},
+					"definition": {
+						"type": "string"
+					},
+					"polarity": {
+						"type": "string",
+						"enum": [
+							"friction",
+							"helped"
+						]
+					},
+					"members": {
+						"type": "array",
+						"items": {
+							"type": "integer",
+							"minimum": 1
+						}
+					}
+				}
+			}
+		}
+	}
+}

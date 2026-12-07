@@ -1,0 +1,39 @@
+{
+	"type": "object",
+	"additionalProperties": false,
+	"required": [
+		"facets"
+	],
+	"properties": {
+		"facets": {
+			"type": "array",
+			"items": {
+				"type": "object",
+				"additionalProperties": false,
+				"required": [
+					"n",
+					"friction",
+					"helped"
+				],
+				"properties": {
+					"n": {
+						"type": "integer",
+						"minimum": 1
+					},
+					"friction": {
+						"type": "array",
+						"items": {
+							"type": "string"
+						}
+					},
+					"helped": {
+						"type": "array",
+						"items": {
+							"type": "string"
+						}
+					}
+				}
+			}
+		}
+	}
+}

@@ -1,0 +1,34 @@
+{
+	"type": "object",
+	"properties": {
+		"result": {"type": "string", "enum": ["candidate", "none"]},
+		"reason": {"type": "string"},
+		"candidate": {
+			"anyOf": [
+				{"type": "object", "additionalProperties": false},
+				{
+					"type": "object",
+					"properties": {
+						"id": {"type": "string", "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$", "maxLength": 48},
+						"kind": {"type": "string", "enum": ["rule", "skill", "hook", "agent", "practice"]},
+						"capability": {"type": "string", "minLength": 1},
+						"trigger": {"type": "string", "minLength": 1},
+						"scope": {"type": "string", "pattern": "^(global|harness:(claude|codex|copilot|gemini)|project:p-[0-9a-f]{10})$"},
+						"renders_to": {
+							"type": "array",
+							"items": {"type": "string", "enum": ["claude-md", "agents-md", "copilot-instructions", "gemini-md", "status-md", "skill", "hook", "agent"]},
+							"minItems": 1,
+							"uniqueItems": true
+						},
+						"supersedes": {"type": "array", "items": {"type": "string"}},
+						"body": {"type": "string", "minLength": 1}
+					},
+					"required": ["id", "kind", "capability", "trigger", "scope", "renders_to", "supersedes", "body"],
+					"additionalProperties": false
+				}
+			]
+		}
+	},
+	"required": ["result", "reason", "candidate"],
+	"additionalProperties": false
+}

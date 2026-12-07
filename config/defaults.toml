@@ -1,0 +1,104 @@
+[claudex]
+command = []
+wsl_distro = "Debian"
+timeout_s = 900
+
+[export]
+max_items_per_run = 200
+watermark_overlap_hours = 24
+# Groups whose ID does not match are not sessions (e.g. VS Code debug logs named "main"); they are counted and skipped.
+session_id_pattern = "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"
+
+[projects]
+allow = []
+salt = "agent-factory"
+
+[persist]
+auto_commit = true
+auto_push = true
+remote = "origin"
+
+[notify]
+on_failure = "toast"
+
+[schedule]
+# Set paused = true in ~/.agent-factory/config.toml to make scheduled run and weekly exit without capture, sync or model calls.
+paused = false
+daily_time = "09:00"
+at_logon = true
+ac_power_only = true
+
+[triage]
+# Headless `claude -p` runner; an empty command means ["claude"].
+command = []
+model = "haiku"
+prompt_version = "triage-v1"
+sample_size = 100
+timeout_s = 180
+max_message_chars = 2000
+message_head_chars = 1500
+max_digest_chars = 60000
+# Raw exports above this size are never opened; estimates count them at max_digest_chars.
+max_raw_bytes = 268435456
+
+[triage.quotas]
+claude = 20
+codex = 35
+copilot = 3
+"copilot-vscode" = 42
+gemini = 20
+
+[antigravity]
+enabled = true
+brain_dir = "~/.gemini/antigravity/brain"
+
+[extract]
+# Inventory source overrides for tests.
+inventory_roots = {}
+codex_command = []
+# An empty command uses gh from PATH.
+gh_command = []
+codex_model = "gpt-6.2-sol"
+tag_model = "haiku"
+vocab_model = "sonnet"
+draft_model = "opus"
+draft_effort = "medium"
+judge_model = "sonnet"
+# Optional monthly API-rate-equivalent cap; 0 means none. Plan limits already stop runs cleanly.
+monthly_cap_usd = 0
+# Per model call; building the vocabulary or drafting takes longer than one triage call.
+timeout_s = 900
+tag_batch = 40
+draft_phrases = 30
+# Redraft a tag on its first correction, or when its parents, projects or corrected sessions
+# moved by this share since the last draft; 0 redrafts on any change.
+redraft_change = 0.25
+check_sessions = 5
+weekly_day = "MON"
+weekly_time = "07:00"
+
+[guidance]
+# Compose writes guidance/ from the registry; the budget keeps always-on text small.
+compose_model = "opus"
+compose_effort = "medium"
+core_max_rules = 12
+core_max_words = 25
+agent_max_tokens = 500
+skills_max = 8
+skill_max_lines = 120
+
+[render]
+# Approved guidance is written between markers; skills go to af-<name> folders.
+claude_md = "~/.claude/CLAUDE.md"
+codex_md = "~/.codex/AGENTS.md"
+gemini_md = "~/.gemini/GEMINI.md"
+claude_skills = "~/.claude/skills"
+codex_skills = "~/.codex/skills"
+gemini_skills = "~/.gemini/config/skills"
+
+[sync]
+# Opt-in pull-based reconciliation from reviewed release manifests; previews until auto_apply = true.
+enabled = true
+auto_apply = false
+repair_drift = false
+targets = ["claude", "codex", "gemini"]

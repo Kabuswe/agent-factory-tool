@@ -1,0 +1,14 @@
+{
+	"type": "object",
+	"additionalProperties": false,
+	"required": ["groups"],
+	"properties": {
+		"groups": {
+			"type": "array",
+			"items": {
+				"type": "array",
+				"items": {"type": "integer", "minimum": 1}
+			}
+		}
+	}
+}

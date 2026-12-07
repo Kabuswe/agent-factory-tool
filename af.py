@@ -1,0 +1,205 @@
+#!/usr/bin/env python3
+"""Local session capture and weekly extract commands."""
+
+import argparse
+import json
+import sys
+
+from agent_factory import baseline, candidates, config, count, doctor, export, guidance, ingest, inventory, paths, reconcile, release, render, runstate, schedule, skill_traces, status, triage, weekly
+
+STAGES = [export.capture, status.generate]
+
+
+
+def main(argv=None):
+
+	parser = argparse.ArgumentParser(description="Local session capture with content-free git metadata")
+
+	parser.add_argument("command", choices=("init", "doctor", "export", "status", "run", "triage", "inventory", "extract", "ingest", "weekly", "lint", "render", "sync", "skill-traces"))
+
+	parser.add_argument("--json", action="store_true")
+
+	parser.add_argument("--no-commit", action="store_true")
+
+	parser.add_argument("--install-schedule", action="store_true")
+
+	parser.add_argument("--limit", type=int, metavar="N", help="weekly: tag up to N pending facets and skip triage catch-up")
+
+	# Triage spends plan usage and is kept out of the daily run.
+	parser.add_argument("--sample", type=int, metavar="N", help="triage or skill-traces: select a stratified sample of N sessions")
+
+	parser.add_argument("--scan-limit", type=int, metavar="N", help="skill-traces: attempt up to N uncached snapshots")
+
+	parser.add_argument("--all", action="store_true", help="triage: every usable session that has no facet yet")
+
+	parser.add_argument("--report", action="store_true", help="triage: regenerate baseline report; skill-traces: read coverage and backlog")
+
+	parser.add_argument("--estimate", action="store_true", help="triage: estimate the full backlog without model calls")
+
+	# Render previews by default; writing into agent files is always an explicit step.
+	parser.add_argument("--apply", action="store_true", help="render/sync: write approved guidance into agent files, with a backup")
+
+	parser.add_argument("--local", action="store_true", help="sync: reconcile from the local checkout instead of fetching the remote")
+
+	parser.add_argument("--repair-drift", action="store_true", help="sync: repair local drift in managed blocks and af- skills")
+
+	parser.add_argument("--rollback", action="store_true", help="sync: restore the previous validated release and pin it locally")
+
+	parser.add_argument("--resume", action="store_true", help="sync: clear a local rollback pin")
+
+	args = parser.parse_args(argv)
+
+	if args.limit is not None:
+		if args.command != "weekly":
+			parser.error("--limit is only available for weekly")
+
+		if args.limit < 0:
+			parser.error("--limit must be non-negative")
+
+	if args.scan_limit is not None and args.command != "skill-traces":
+		parser.error("--scan-limit is only available for skill-traces")
+
+	if args.command == "skill-traces":
+		if args.all or args.estimate or args.apply or args.install_schedule or args.local or args.repair_drift or args.rollback or args.resume:
+			parser.error("skill-traces accepts --report, --sample, or --scan-limit")
+
+		selected = (args.report, args.sample is not None, args.scan_limit is not None)
+
+		if sum(selected) > 1:
+			parser.error("choose only one of --report, --sample, and --scan-limit")
+
+		if args.sample is not None and not 0 <= args.sample <= skill_traces.MAX_SAMPLE:
+			parser.error(f"--sample must be between 0 and {skill_traces.MAX_SAMPLE}")
+
+		if args.scan_limit is not None and args.scan_limit < 0:
+			parser.error("--scan-limit must be non-negative")
+
+	try:
+
+		settings = config.load()
+		root = paths.repo_root()
+
+		if args.command in ("run", "weekly") and settings["schedule"].get("paused"):
+			result = {"paused": True, "reason": "schedule.paused is set in the local config"}
+
+			print(json.dumps(result) if args.json else "paused: schedule.paused is set in the local config; nothing ran")
+
+			return 0
+
+		if args.command in ("init", "doctor"):
+			if args.command == "init":
+				paths.initialize(root)
+
+				if args.install_schedule:
+					schedule.install(settings, root)
+
+			checks = doctor.check(settings, root)
+			result = checks
+			text = doctor.human(checks)
+
+			if args.command == "init":
+
+				command = schedule.preview(settings, root)
+				result = {"checks": checks, "schedule_command": command}
+
+				text += "\nSchedule command (explicit installation only):\n" + command
+
+			print(json.dumps(result) if args.json else text)
+
+			return int(any(check["status"] == "fail" for check in checks))
+
+		if args.command == "triage":
+
+			if args.all:
+				result = triage.baseline(settings, root, no_commit=args.no_commit, everything=True)
+			elif args.sample:
+				result = triage.baseline(settings, root, args.sample, args.no_commit)
+			elif args.report:
+				result = baseline.report(settings, root)
+			elif args.estimate:
+				result = baseline.estimate(settings, root)
+			else:
+				print("usage: af.py triage (--sample N | --all | --report | --estimate) [--no-commit] [--json]", file=sys.stderr)
+
+				return 2
+		elif args.command == "skill-traces":
+			result = skill_traces.run(settings, root, report_only=args.report, sample_size=args.sample, scan_limit=args.scan_limit)
+		elif args.command == "export":
+
+			result = export.capture(settings, root, args.no_commit)
+		elif args.command == "status":
+
+			result = status.generate(root)
+		elif args.command == "inventory":
+
+			result = inventory.refresh(settings, root)
+		elif args.command == "extract":
+			count.tally(settings, root)
+
+			result = candidates.extract(settings, root)
+		elif args.command == "ingest":
+
+			result = ingest.run(settings, root)
+		elif args.command == "weekly":
+
+			result = weekly.run(settings, root, no_commit=args.no_commit, limit=args.limit)
+		elif args.command == "lint":
+
+			items = {path.stem: candidates.read(path, ingest.ITEM_FIELDS) for path in sorted((root / "registry" / "items").glob("*.md"))}
+			problems = guidance.lint(root / "guidance", items, settings["guidance"])
+
+			print(json.dumps({"problems": problems}) if args.json else "\n".join(problems) or "guidance passes lint")
+
+			return int(bool(problems))
+		elif args.command == "render":
+
+			result = render.render(settings, root, apply=args.apply)
+		elif args.command == "sync":
+
+			if args.rollback:
+				result = reconcile.rollback(settings, root)
+			elif args.resume:
+				result = reconcile.resume(settings, root)
+			else:
+				result = reconcile.sync(settings, root, apply=True if args.apply else None, local=args.local, repair_drift=True if args.repair_drift else None)
+		else:
+
+			result = {}
+			capture_error = None
+
+			try:
+				result["export"] = export.capture(settings, root, args.no_commit)
+			except Exception as exc:
+				capture_error = exc
+
+			if settings.get("sync", {}).get("enabled", True):
+				try:
+					result["sync"] = reconcile.sync(settings, root)
+				except Exception as exc:
+					result["sync"] = {"status": "failed", "reason": type(exc).__name__}
+
+			result["status"] = status.generate(root)
+
+			if capture_error is not None:
+				raise capture_error
+
+		print(json.dumps(result) if args.json else "; ".join(f"{key}: {value}" for key, value in result.items()))
+
+		return 0
+	except runstate.Locked as exc:
+		print(json.dumps({"error": str(exc)}) if args.json else str(exc), file=sys.stderr)
+
+		return 3
+	except Exception as exc:
+
+		# RuntimeError messages are composed by agent_factory and never carry transcript content.
+		message = "Machine not initialized; run python af.py init" if isinstance(exc, FileNotFoundError) else (f"Command failed: {exc}" if isinstance(exc, RuntimeError) else f"Command failed ({type(exc).__name__}); run python af.py doctor")
+
+		print(json.dumps({"error": message}) if args.json else message, file=sys.stderr)
+
+		return 1
+
+
+
+if __name__ == "__main__":
+	sys.exit(main())

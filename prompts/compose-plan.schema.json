@@ -1,0 +1,74 @@
+{
+	"type": "object",
+	"additionalProperties": false,
+	"required": ["core", "skills", "hooks", "practices", "deferred"],
+	"properties": {
+		"core": {
+			"type": "array",
+			"items": {
+				"type": "object",
+				"additionalProperties": false,
+				"required": ["theme", "text", "items", "agents"],
+				"properties": {
+					"theme": {"type": "string"},
+					"text": {"type": "string"},
+					"items": {"type": "array", "items": {"type": "string"}},
+					"agents": {"type": "array", "items": {"enum": ["claude", "codex", "copilot", "gemini"]}}
+				}
+			}
+		},
+		"skills": {
+			"type": "array",
+			"items": {
+				"type": "object",
+				"additionalProperties": false,
+				"required": ["name", "description", "items"],
+				"properties": {
+					"name": {"type": "string"},
+					"description": {"type": "string"},
+					"items": {"type": "array", "items": {"type": "string"}}
+				}
+			}
+		},
+		"hooks": {
+			"type": "array",
+			"items": {
+				"type": "object",
+				"additionalProperties": false,
+				"required": ["name", "purpose", "trigger", "behaviour", "acceptance", "items"],
+				"properties": {
+					"name": {"type": "string"},
+					"purpose": {"type": "string"},
+					"trigger": {"type": "string"},
+					"behaviour": {"type": "string"},
+					"acceptance": {"type": "array", "items": {"type": "string"}},
+					"items": {"type": "array", "items": {"type": "string"}}
+				}
+			}
+		},
+		"practices": {
+			"type": "array",
+			"items": {
+				"type": "object",
+				"additionalProperties": false,
+				"required": ["text", "items"],
+				"properties": {
+					"text": {"type": "string"},
+					"items": {"type": "array", "items": {"type": "string"}}
+				}
+			}
+		},
+		"deferred": {
+			"type": "array",
+			"items": {
+				"type": "object",
+				"additionalProperties": false,
+				"required": ["id", "reason"],
+				"properties": {
+					"id": {"type": "string"},
+					"reason": {"type": "string"}
+				}
+			}
+		}
+	}
+}

@@ -1,0 +1,1 @@
+{"commit":null,"digest":"4680e4c2d82946a734146ae6a4990cb5af7bafde370166e7f1b29cef9a3c859a","evaluation":{"digest":"4680e4c2d82946a734146ae6a4990cb5af7bafde370166e7f1b29cef9a3c859a","required":false,"status":"baseline"},"previous":null,"schema_version":1,"status":"baseline","targets":["claude","codex","gemini"],"version":"1.0.0"}

@@ -1,0 +1,14 @@
+{
+	"type": "object",
+	"additionalProperties": false,
+	"required": ["goal", "session_type", "outcome", "friction", "helped", "user_corrections", "summary"],
+	"properties": {
+		"goal": {"type": "string"},
+		"session_type": {"type": "string", "enum": ["feature", "bugfix", "refactor", "debugging", "research", "setup", "review", "writing", "other"]},
+		"outcome": {"type": "string", "enum": ["achieved", "mostly_achieved", "partial", "not_achieved", "unclear"]},
+		"friction": {"type": "array", "items": {"type": "string"}, "maxItems": 8},
+		"helped": {"type": "array", "items": {"type": "string"}, "maxItems": 8},
+		"user_corrections": {"type": "integer", "minimum": 0},
+		"summary": {"type": "string"}
+	}
+}

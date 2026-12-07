@@ -1,0 +1,10 @@
+{
+	"type": "object",
+	"properties": {
+		"verdict": {"type": "string", "enum": ["supported", "weak", "unsupported"]},
+		"refs": {"type": "array", "items": {"type": "string"}},
+		"why": {"type": "string"}
+	},
+	"required": ["verdict", "refs", "why"],
+	"additionalProperties": false
+}

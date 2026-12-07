@@ -1,0 +1,5 @@
+[
+	{"provider":"claude","session_id":"session-a","date":"2026-01-01T10:00:00+00:00","duration_ms":1000,"file_path":"/private/a.jsonl","message_count":2,"model":"model-a","project":"C:\\secret\\denied-project","extras":null},
+	{"provider":"claude","session_id":"session-a","date":"2026-01-01T10:01:00+00:00","duration_ms":200,"file_path":"/private/subagents/a.jsonl","message_count":1,"model":null,"project":"C:\\secret\\denied-project","extras":null},
+	{"provider":"codex","session_id":"session-b","date":"2026-01-02T10:00:00+00:00","last_activity":"2026-01-02T11:00:00+00:00","duration_ms":2000,"file_path":"/private/b.jsonl","message_count":0,"model":null,"project":"C:\\secret\\denied-project","extras":{"source":{"subagent":{"other":"guardian","parent_session_id":"parent-b"}},"originator":"codex","cli_version":"1.0"}}
+]
