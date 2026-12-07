@@ -55,7 +55,7 @@ def _next_step(state, failure):
 
 def generate(root=None):
 
-	root = root or paths.repo_root()
+	root = root or paths.data_root()
 	lines = ["# Agent factory status", ""]
 	directories = sorted((root / "machines").glob("*/"))
 

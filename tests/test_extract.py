@@ -2955,7 +2955,7 @@ class WeeklyTests(ExtractCase):
 
 		runstate.append(self.fixture / "claude_outputs.jsonl", {"facets": [{"n": 1, "friction": ["verify"], "helped": []}]})
 
-		with patch.object(triage, "baseline") as baseline, patch.object(config, "load", return_value=self.config), patch.object(paths, "repo_root", return_value=self.root), contextlib.redirect_stdout(io.StringIO()) as output:
+		with patch.object(triage, "baseline") as baseline, patch.object(config, "load", return_value=self.config), patch.object(paths, "data_root", return_value=self.root), contextlib.redirect_stdout(io.StringIO()) as output:
 
 			self.assertEqual(af.main(["weekly", "--no-commit", "--limit", "1", "--json"]), 0)
 

@@ -53,7 +53,7 @@ def notify():
 
 def check(config, root=None):
 
-	root = root or paths.repo_root()
+	root = root or paths.data_root()
 	checks = []
 
 	def add(name, status, detail, fix):
@@ -68,6 +68,10 @@ def check(config, root=None):
 	gh_ready = gh_ok and remote_found
 
 	add("git", "pass" if git_ok else "fail", "git available" if git_ok else "git unavailable", "winget install --id Git.Git -e" if os.name == "nt" else "sudo apt-get install git")
+
+	separate = root.resolve() != paths.repo_root()
+
+	add("data repo", "pass" if separate else "warn", f"data in {root}" if separate else "data is stored in the tool checkout", "python af.py init --data <folder>")
 
 	add("repository", "pass" if repo_ok else "fail", "inside git repository" if repo_ok else "not inside git repository", "git init")
 
@@ -149,9 +153,9 @@ def check(config, root=None):
 
 		ok, output = command(["crontab", "-l"])
 
-		add("schedule", "pass" if ok and str(root / "af") in output else "warn", "check crontab for af run", "python af.py init")
+		add("schedule", "pass" if ok and str(paths.repo_root() / "af") in output else "warn", "check crontab for af run", "python af.py init")
 
-		weekly_ok = ok and any(str(root / "af") in line and line.rstrip().endswith(" weekly") and not line.lstrip().startswith("#") for line in output.splitlines())
+		weekly_ok = ok and any(str(paths.repo_root() / "af") in line and line.rstrip().endswith(" weekly") and not line.lstrip().startswith("#") for line in output.splitlines())
 
 		add("weekly task", "pass" if weekly_ok else "warn", "check crontab for af weekly", "python af.py init")
 

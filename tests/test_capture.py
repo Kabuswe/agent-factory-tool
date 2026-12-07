@@ -229,7 +229,7 @@ class CaptureTests(unittest.TestCase):
 			with self.assertRaises(runstate.Locked):
 				self.capture()
 
-			with patch.object(paths, "repo_root", return_value=self.root), patch.object(config, "load", return_value=self.config), contextlib.redirect_stderr(io.StringIO()):
+			with patch.object(paths, "data_root", return_value=self.root), patch.object(config, "load", return_value=self.config), contextlib.redirect_stderr(io.StringIO()):
 				self.assertEqual(af.main(["export", "--no-commit"]), 3)
 
 		runstate.atomic_json(self.local / "lock", {"pid": os.getpid(), "host": socket.gethostname(), "started": "2000-01-01T00:00:00+00:00"})
@@ -559,7 +559,7 @@ class CaptureTests(unittest.TestCase):
 
 
 	def test_run_calls_capture_then_status(self):
-		with patch.object(paths, "repo_root", return_value=self.root), patch.object(config, "load", return_value=self.config), contextlib.redirect_stdout(io.StringIO()):
+		with patch.object(paths, "data_root", return_value=self.root), patch.object(config, "load", return_value=self.config), contextlib.redirect_stdout(io.StringIO()):
 			self.assertEqual(af.main(["run", "--json", "--no-commit"]), 0)
 
 		self.assertTrue((self.root / "STATUS.md").exists())
@@ -576,7 +576,7 @@ class CaptureTests(unittest.TestCase):
 
 		output = io.StringIO()
 
-		with patch.object(paths, "repo_root", return_value=self.root), patch.object(config, "load", return_value=self.config), patch.object(export, "capture") as capture, patch.object(af.weekly, "run") as weekly, contextlib.redirect_stdout(output):
+		with patch.object(paths, "data_root", return_value=self.root), patch.object(config, "load", return_value=self.config), patch.object(export, "capture") as capture, patch.object(af.weekly, "run") as weekly, contextlib.redirect_stdout(output):
 			self.assertEqual(af.main(["run", "--json"]), 0)
 			self.assertEqual(af.main(["weekly", "--json"]), 0)
 
@@ -630,7 +630,7 @@ class CaptureTests(unittest.TestCase):
 
 
 	def test_init_only_previews_schedule(self):
-		with patch.object(paths, "repo_root", return_value=self.root), patch.object(config, "load", return_value=self.config), patch.object(doctor, "check", return_value=[]), patch.object(schedule, "install") as installer, contextlib.redirect_stdout(io.StringIO()):
+		with patch.object(paths, "data_root", return_value=self.root), patch.object(config, "load", return_value=self.config), patch.object(doctor, "check", return_value=[]), patch.object(schedule, "install") as installer, contextlib.redirect_stdout(io.StringIO()):
 			self.assertEqual(af.main(["init", "--json"]), 0)
 
 			installer.assert_not_called()

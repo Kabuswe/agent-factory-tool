@@ -127,8 +127,8 @@ def _current_tags(facet, version):
 
 def _model_call(config, root, name, model, payload):
 
-	prompt = (root / "prompts" / (name + ".md")).read_text(encoding="utf-8")
-	schema = runstate.read_json(root / "prompts" / (name + ".schema.json"))
+	prompt = paths.prompt_file(name + ".md").read_text(encoding="utf-8")
+	schema = runstate.read_json(paths.prompt_file(name + ".schema.json"))
 	call = claude.call(config, prompt, schema, json.dumps(payload, ensure_ascii=False), model=model)
 	metrics = {field: call[field] for field in ("output_tokens", "cost_usd", "duration_ms")}
 

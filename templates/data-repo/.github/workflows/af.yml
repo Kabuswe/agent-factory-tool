@@ -1,0 +1,36 @@
+name: guidance
+
+# Checks this data repo with the agent-factory tool it was created with.
+# If the tool repo is private, add a read-only token as the AF_TOOL_TOKEN secret.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    env:
+      AF_DATA: ${{ github.workspace }}/data
+      AF_HOME: ${{ runner.temp }}/af-home
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: data
+      - uses: actions/checkout@v4
+        with:
+          repository: {{TOOL_REPO}}
+          ref: {{TOOL_REF}}
+          path: tool
+          token: ${{ secrets.AF_TOOL_TOKEN || github.token }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Lint guidance
+        run: python tool/af.py lint --json
+      - name: Verify release manifest
+        run: python -c "import sys; from pathlib import Path; sys.path.insert(0, 'tool'); from agent_factory import release; ok, reason, m = release.verify(Path('data/guidance')); print(ok, reason, (m or {}).get('version')); assert ok, reason"

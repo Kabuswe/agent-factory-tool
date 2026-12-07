@@ -1,0 +1,140 @@
+"""The tool checkout and the private data repo are separate folders."""
+
+import contextlib
+import io
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+import af
+from agent_factory import config, datarepo, paths, release
+
+SOURCE = Path(__file__).resolve().parent.parent
+
+
+
+class DataRepoTests(unittest.TestCase):
+	def setUp(self):
+
+		temporary = tempfile.TemporaryDirectory(prefix="af-data-")
+
+		self.addCleanup(temporary.cleanup)
+
+		self.base = Path(temporary.name)
+		self.local = self.base / "home"
+		self.data = self.base / "agent-guidance"
+		self.fixture = self.base / "fixture"
+
+		self.fixture.mkdir()
+
+		environment = {"AF_HOME": str(self.local), "AF_TEST_FIXTURE": str(self.fixture), "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_SYSTEM": os.devnull, "GIT_AUTHOR_NAME": "AF Test", "GIT_AUTHOR_EMAIL": "af@example.invalid", "GIT_COMMITTER_NAME": "AF Test", "GIT_COMMITTER_EMAIL": "af@example.invalid"}
+
+		self.enterContext(patch.dict(os.environ, environment))
+
+		os.environ.pop("AF_DATA", None)
+
+
+
+	def test_data_root_order(self):
+		self.assertEqual(paths.data_root(), paths.repo_root())
+
+		datarepo.remember(self.base / "from-config")
+
+		self.assertEqual(paths.data_root(), (self.base / "from-config").resolve())
+
+		with patch.dict(os.environ, {"AF_DATA": str(self.base / "from-env")}):
+			self.assertEqual(paths.data_root(), (self.base / "from-env").resolve())
+
+
+
+	def test_remember_keeps_other_settings(self):
+		self.local.mkdir()
+
+		(self.local / "config.toml").write_text("[projects]\nsalt = \"abc\"\n\n[data]\npath = 'old'\n\n[schedule]\npaused = true\n", encoding="utf-8")
+
+		datarepo.remember(self.data)
+
+		settings = paths.read_toml(self.local / "config.toml")
+
+		self.assertEqual(settings["projects"]["salt"], "abc")
+		self.assertTrue(settings["schedule"]["paused"])
+		self.assertEqual(Path(settings["data"]["path"]), self.data.resolve())
+
+
+
+	def test_create_makes_a_private_skeleton(self):
+		result = datarepo.create(self.data)
+
+		self.assertTrue((self.data / ".git").is_dir())
+		self.assertTrue(result["committed"])
+		self.assertFalse(result["remote"])
+		self.assertIn("gh repo create", result["next"])
+		self.assertEqual(paths.data_root(), self.data.resolve())
+
+		for name in ("guidance/core.md", "guidance/release.json", "prompts/tags.json", "prompts/tags-rejected.json", ".github/workflows/af.yml", "README.md"):
+			self.assertIn(name, result["created"])
+
+		workflow = (self.data / ".github" / "workflows" / "af.yml").read_text(encoding="utf-8")
+
+		self.assertNotIn("{{TOOL_", workflow)
+		self.assertTrue(release.verify(self.data / "guidance")[0])
+
+
+
+	def test_create_never_overwrites(self):
+		(self.data / "guidance").mkdir(parents=True)
+
+		(self.data / "guidance" / "core.md").write_text("# Mine\n", encoding="utf-8")
+
+		result = datarepo.create(self.data)
+
+		self.assertNotIn("guidance/core.md", result["created"])
+		self.assertEqual((self.data / "guidance" / "core.md").read_text(encoding="utf-8"), "# Mine\n")
+
+
+
+	def test_create_refuses_the_tool_checkout(self):
+		with self.assertRaises(ValueError):
+			datarepo.create(paths.repo_root() / "inner")
+
+
+
+	def test_prompts_and_defaults_come_from_the_tool(self):
+		datarepo.create(self.data)
+
+		self.assertFalse((self.data / "prompts" / "triage.md").exists())
+		self.assertTrue(paths.prompt_file("triage.md").is_file())
+		self.assertIn("triage", config.load(self.data))
+
+
+
+	def test_commands_need_a_data_repo(self):
+		error = io.StringIO()
+
+		with contextlib.redirect_stderr(error), contextlib.redirect_stdout(io.StringIO()):
+			self.assertEqual(af.main(["status", "--json"]), 2)
+
+		self.assertIn("init --data", json.loads(error.getvalue())["error"])
+
+
+
+	def test_init_writes_machine_data_outside_the_tool(self):
+		settings = config.load()
+		settings["claudex"]["command"] = [sys.executable, str(SOURCE / "tests" / "fake_claudex.py")]
+		settings["extract"]["gh_command"] = [sys.executable, str(SOURCE / "tests" / "fake_gh.py")]
+
+		with patch.object(config, "load", return_value=settings), contextlib.redirect_stdout(io.StringIO()) as output:
+			af.main(["init", "--data", str(self.data), "--json"])
+
+		result = json.loads(output.getvalue())
+		machine = paths.machine_id()
+
+		self.assertEqual(result["data"]["data"], str(self.data.resolve()))
+		self.assertTrue((self.data / "machines" / machine).is_dir())
+		self.assertFalse((paths.repo_root() / "machines").exists())
+		self.assertIn({"check": "data repo", "status": "pass", "detail": f"data in {self.data.resolve()}", "fix": "python af.py init --data <folder>"}, result["checks"])

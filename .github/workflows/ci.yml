@@ -18,8 +18,10 @@ jobs:
           python-version: "3.12"
       - name: Run unit tests
         run: python -m unittest discover -s tests
-      - name: Lint guidance
+      - name: Lint the data-repo template
+        env:
+          AF_DATA: templates/data-repo
         run: python af.py lint --json
-      - name: Verify release manifest
+      - name: Verify the template's release manifest
         run: |
-          python -c "from pathlib import Path; from agent_factory import release; ok, reason, m = release.verify(Path('guidance')); print(ok, reason, (m or {}).get('version')); assert ok, reason"
+          python -c "from pathlib import Path; from agent_factory import release; ok, reason, m = release.verify(Path('templates/data-repo/guidance')); print(ok, reason, (m or {}).get('version')); assert ok, reason"

@@ -5,7 +5,7 @@ import argparse
 import json
 import sys
 
-from agent_factory import baseline, candidates, config, count, doctor, export, guidance, ingest, inventory, paths, reconcile, release, render, runstate, schedule, skill_traces, status, triage, weekly
+from agent_factory import baseline, candidates, config, count, datarepo, doctor, export, guidance, ingest, inventory, paths, reconcile, release, render, runstate, schedule, skill_traces, status, triage, weekly
 
 STAGES = [export.capture, status.generate]
 
@@ -22,6 +22,8 @@ def main(argv=None):
 	parser.add_argument("--no-commit", action="store_true")
 
 	parser.add_argument("--install-schedule", action="store_true")
+
+	parser.add_argument("--data", metavar="FOLDER", help="init: create or adopt the private data repo at FOLDER and remember it")
 
 	parser.add_argument("--limit", type=int, metavar="N", help="weekly: tag up to N pending facets and skip triage catch-up")
 
@@ -48,6 +50,9 @@ def main(argv=None):
 	parser.add_argument("--resume", action="store_true", help="sync: clear a local rollback pin")
 
 	args = parser.parse_args(argv)
+
+	if args.data is not None and args.command != "init":
+		parser.error("--data is only available for init")
 
 	if args.limit is not None:
 		if args.command != "weekly":
@@ -77,7 +82,20 @@ def main(argv=None):
 	try:
 
 		settings = config.load()
-		root = paths.repo_root()
+		created = datarepo.create(args.data) if args.data else None
+		root = paths.data_root()
+
+		if not datarepo.ready(root):
+			print(json.dumps({"error": datarepo.SETUP_HINT}) if args.json else datarepo.SETUP_HINT, file=sys.stderr)
+
+			return 2
+
+		if not root.is_dir():
+			message = f"Data folder not found: {root}. Run: python af.py init --data <folder>"
+
+			print(json.dumps({"error": message}) if args.json else message, file=sys.stderr)
+
+			return 2
 
 		if args.command in ("run", "weekly") and settings["schedule"].get("paused"):
 			result = {"paused": True, "reason": "schedule.paused is set in the local config"}
@@ -91,7 +109,7 @@ def main(argv=None):
 				paths.initialize(root)
 
 				if args.install_schedule:
-					schedule.install(settings, root)
+					schedule.install(settings, paths.repo_root())
 
 			checks = doctor.check(settings, root)
 			result = checks
@@ -99,8 +117,8 @@ def main(argv=None):
 
 			if args.command == "init":
 
-				command = schedule.preview(settings, root)
-				result = {"checks": checks, "schedule_command": command}
+				command = schedule.preview(settings, paths.repo_root())
+				result = {"checks": checks, "schedule_command": command, "data": created}
 
 				text += "\nSchedule command (explicit installation only):\n" + command
 

@@ -15,7 +15,8 @@ def _deep_merge(base, overrides):
 
 def load(root=None):
 
-	config = paths.read_toml((root or paths.repo_root()) / "config" / "defaults.toml")
+	# Defaults ship with the tool; root is accepted for older callers but no longer read.
+	config = paths.read_toml(paths.repo_root() / "config" / "defaults.toml")
 	local = paths.home() / "config.toml"
 
 	if local.exists():

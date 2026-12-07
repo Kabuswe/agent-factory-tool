@@ -329,7 +329,7 @@ class RenderTests(ExtractCase):
 
 		out = io.StringIO()
 
-		with patch.object(af.config, "load", return_value=self.config), patch.object(af.paths, "repo_root", return_value=self.root), contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
+		with patch.object(af.config, "load", return_value=self.config), patch.object(af.paths, "data_root", return_value=self.root), contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
 			code = af.main([*args, "--json"])
 
 		return code, json.loads(out.getvalue())

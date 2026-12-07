@@ -142,14 +142,14 @@ def remaining(config, directory):
 
 def baseline(config, root=None, n=None, no_commit=False, everything=False, *, lock=True):
 
-	root = root or paths.repo_root()
+	root = root or paths.data_root()
 	settings = config["triage"]
 	n = n or settings["sample_size"]
 	machine = paths.machine_id()
 	directory = paths.machine_dir(root, machine)
 	run_id = uuid.uuid4().hex
-	prompt = (root / "prompts" / "triage.md").read_text(encoding="utf-8")
-	schema = json.loads((root / "prompts" / "facet.schema.json").read_text(encoding="utf-8"))
+	prompt = paths.prompt_file("triage.md").read_text(encoding="utf-8")
+	schema = json.loads(paths.prompt_file("facet.schema.json").read_text(encoding="utf-8"))
 	# The full run keeps its own meters so the 100-session baseline stays as measured.
 	meta_path = directory / ("triage-full.json" if everything else "triage-baseline.json")
 	result = {"done": 0, "failed": 0, "skipped_resume": 0, "stopped": None, "total_cost_usd": 0.0}
