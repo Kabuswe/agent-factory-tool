@@ -688,12 +688,18 @@ class CaptureTests(unittest.TestCase):
 
 		with patch.object(claudex.shutil, "which", return_value=None), patch.object(claudex.os, "name", "nt"):
 
-			client = claudex.Claudex(self.config)
+			default = claudex.Claudex(self.config)
 
-		self.assertEqual(client.command[:5], ["wsl.exe", "-d", "Debian", "-e", "bash"])
-		self.assertEqual(client.command[5:], ["-lc", 'exec claudex "$@"', "claudex"])
+			self.config["claudex"]["wsl_distro"] = "Debian"
 
-		self.assertEqual(client.timeout, 900)
+			named = claudex.Claudex(self.config)
+
+		# Unset uses your default WSL distro; a configured one is passed with -d.
+		self.assertEqual(default.command, ["wsl.exe", "-e", "bash", "-lc", 'exec claudex "$@"', "claudex"])
+		self.assertEqual(named.command[:5], ["wsl.exe", "-d", "Debian", "-e", "bash"])
+		self.assertEqual(named.command[5:], ["-lc", 'exec claudex "$@"', "claudex"])
+
+		self.assertEqual(default.timeout, 900)
 
 
 
