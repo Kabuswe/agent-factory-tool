@@ -44,15 +44,15 @@ agent-factory closes that loop:
 ## Set up
 
 ```powershell
-gh repo clone Kabuswe/agent-factory-tool "$HOME\Projectsgent-factory"
+gh repo clone Kabuswe/agent-factory-tool "$HOME\Projects\agent-factory"
 ```
 
 ```powershell
-cd "$HOME\Projectsgent-factory"
+cd "$HOME\Projects\agent-factory"
 ```
 
 ```powershell
-py -3.11 af.py init --data "$HOME\Projectsgent-guidance" --install-schedule
+py -3.11 af.py init --data "$HOME\Projects\agent-guidance" --install-schedule
 ```
 
 `init` does the setup for you:
@@ -65,7 +65,7 @@ py -3.11 af.py init --data "$HOME\Projectsgent-guidance" --install-schedule
 Then give the data repo a private remote:
 
 ```powershell
-gh repo create agent-guidance --private --source "$HOME\Projectsgent-guidance" --push
+gh repo create agent-guidance --private --source "$HOME\Projects\agent-guidance" --push
 ```
 
 **Second machine:** first copy `~/.agent-factory/config.toml` from the first machine over a private channel (USB, password manager), clone the data repo, then run the same `init` with its folder. `init` refuses to make a new salt once another machine has one, so hashes always match.
@@ -112,4 +112,4 @@ The PR also shows **Guidance in use**: work days each skill loaded, and whether 
 
 ## Something not working the way you want?
 
-[Open an issue](../../issues/new/choose). Say what you expected and what happened. For setup problems, paste the output of `py -3.11 af.py doctor --json`. Requests are welcome too.
+[Open an issue](https://github.com/Kabuswe/agent-factory-tool/issues/new/choose). Say what you expected and what happened. For setup problems, paste the output of `py -3.11 af.py doctor --json`. Requests are welcome too.

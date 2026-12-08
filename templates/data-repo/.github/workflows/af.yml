@@ -23,8 +23,8 @@ jobs:
           path: data
       - uses: actions/checkout@v4
         with:
-          repository: {{TOOL_REPO}}
-          ref: {{TOOL_REF}}
+          repository: "{{TOOL_REPO}}"
+          ref: "{{TOOL_REF}}"
           path: tool
           token: ${{ secrets.AF_TOOL_TOKEN || github.token }}
       - uses: actions/setup-python@v5

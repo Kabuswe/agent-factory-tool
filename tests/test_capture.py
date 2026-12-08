@@ -13,6 +13,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
 import af
@@ -686,7 +687,7 @@ class CaptureTests(unittest.TestCase):
 
 		self.config["claudex"]["command"] = []
 
-		with patch.object(claudex.shutil, "which", return_value=None), patch.object(claudex.os, "name", "nt"):
+		with patch.object(claudex.shutil, "which", return_value=None), patch.object(claudex, "os", SimpleNamespace(name="nt")):
 
 			default = claudex.Claudex(self.config)
 

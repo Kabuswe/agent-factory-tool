@@ -82,6 +82,9 @@ class DataRepoTests(unittest.TestCase):
 		workflow = (self.data / ".github" / "workflows" / "af.yml").read_text(encoding="utf-8")
 
 		self.assertNotIn("{{TOOL_", workflow)
+		# Quoted, so the template and the filled-in file are both valid YAML.
+		self.assertRegex(workflow, r'repository: "[^"{}]+/[^"{}]+"')
+		self.assertRegex(workflow, r'ref: "[^"{}]+"')
 		self.assertTrue(release.verify(self.data / "guidance")[0])
 
 
@@ -147,6 +150,12 @@ class DataRepoTests(unittest.TestCase):
 		self.assertEqual(result["setup"]["salt"], "created")
 		self.assertEqual([check["status"] for check in result["checks"] if check["check"] == "salt"], ["pass"])
 
+		# Without --json, the next steps (here: no remote yet) are still printed.
+		with patch.object(config, "load", side_effect=settings), contextlib.redirect_stdout(io.StringIO()) as plain:
+			af.main(["init", "--data", str(self.data)])
+
+		self.assertIn("Next:\n- Create a private remote: gh repo create agent-guidance --private", plain.getvalue())
+
 		with patch.object(config, "load", side_effect=settings), contextlib.redirect_stdout(io.StringIO()):
 			af.main(["status"])
 
@@ -168,3 +177,30 @@ class DataRepoTests(unittest.TestCase):
 
 		if not result["committed"]:
 			self.assertIn("Set your git name and email", result["next"])
+
+
+
+class PublishedTextTests(unittest.TestCase):
+	def test_tracked_text_has_no_control_characters(self):
+		# A Python escape such as "\a" in a Windows path once turned README commands into a bell character.
+		listed = subprocess.run(["git", "ls-files", "-z"], cwd=SOURCE, capture_output=True, check=True).stdout.decode("utf-8").split("\0")
+		allowed = {9, 10, 13}
+		broken = []
+
+		for name in filter(None, listed):
+			path = SOURCE / name
+
+			if path.suffix not in {".md", ".py", ".toml", ".json", ".yml", ".yaml", ".txt", ".cmd", ".ps1"} and path.name not in {"af", "LICENSE", ".gitignore"}:
+				continue
+
+			text = path.read_bytes().decode("utf-8")
+			broken += [f"{name}:{line}" for line, row in enumerate(text.splitlines(), 1) if any(ord(char) < 32 and ord(char) not in allowed for char in row)]
+
+		self.assertEqual(broken, [])
+
+
+	def test_shell_launcher_is_executable_in_git(self):
+		# The crontab lines that init prints run ./af directly.
+		staged = subprocess.run(["git", "ls-files", "-s", "af"], cwd=SOURCE, capture_output=True, text=True, check=True).stdout
+
+		self.assertTrue(staged.startswith("100755 "), staged)

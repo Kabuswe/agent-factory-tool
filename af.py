@@ -125,6 +125,11 @@ def main(argv=None):
 
 				text += "\nSchedule command (explicit installation only):\n" + command
 
+				steps = [note for note in ((created or {}).get("next"), first_run.get("detail")) if note]
+
+				if steps:
+					text += "\n\nNext:\n" + "\n".join(f"- {step}" for step in steps)
+
 			print(json.dumps(result) if args.json else text)
 
 			return int(any(check["status"] == "fail" for check in checks))

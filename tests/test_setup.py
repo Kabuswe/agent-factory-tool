@@ -6,6 +6,7 @@ import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
 from agent_factory import claudex, config, paths, setup
@@ -113,7 +114,7 @@ class SetupTests(unittest.TestCase):
 
 			return subprocess.CompletedProcess(args, 3 if len(calls) > 1 else 0)
 
-		with patch.object(setup.os, "name", "nt"):
+		with patch.object(setup, "os", SimpleNamespace(name="nt")):
 			first = setup.ensure_claudex_config(settings, self.base, run=run)
 			second = setup.ensure_claudex_config(settings, self.base, run=run)
 

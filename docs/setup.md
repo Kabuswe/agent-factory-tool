@@ -66,7 +66,7 @@ Capture calls no AI model. It uses no Claude or Codex plan usage.
 2. Clone the tool and your data repo.
 3. Run `python af.py init --data <data repo folder> --install-schedule`.
 
-Linux and macOS: `python3 af.py init` prints daily and weekly crontab lines. Add them with `crontab -e`, then make the shim executable with `chmod +x af`.
+Linux and macOS: `python3 af.py init` prints daily and weekly crontab lines. Add them with `crontab -e`. The `af` launcher they call is already executable in git.
 
 ## Installing claudex in WSL
 

@@ -26,6 +26,7 @@ body:
     id: doctor
     attributes:
       label: Output of `af.py doctor --json`
+      description: It shows local folder paths, which can include your user name. Replace them before posting.
       render: json
   - type: input
     id: setup
