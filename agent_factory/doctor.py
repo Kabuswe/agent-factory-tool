@@ -95,7 +95,7 @@ def check(config, root=None):
 
 	separate = root.resolve() != paths.repo_root()
 
-	add("data repo", "pass" if separate else "warn", f"data in {root}" if separate else "data is stored in the tool checkout", paths.af("init --data <folder>"))
+	add("data repo", "pass" if separate else "warn", "data repo is separate from the tool" if separate else "data is stored in the tool checkout", paths.af("init --data <folder>"))
 
 	add("repository", "pass" if repo_ok else "fail", "inside git repository" if repo_ok else "not inside git repository", "git init")
 

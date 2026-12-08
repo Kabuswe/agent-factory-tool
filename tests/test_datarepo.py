@@ -151,7 +151,12 @@ class DataRepoTests(unittest.TestCase):
 		self.assertEqual(result["data"]["data"], str(self.data.resolve()))
 		self.assertTrue((self.data / "machines" / machine).is_dir())
 		self.assertFalse((paths.repo_root() / "machines").exists())
-		self.assertIn({"check": "data repo", "status": "pass", "detail": f"data in {self.data.resolve()}", "fix": paths.af("init --data <folder>")}, result["checks"])
+		self.assertIn({"check": "data repo", "status": "pass", "detail": "data repo is separate from the tool", "fix": paths.af("init --data <folder>")}, result["checks"])
+
+		# health.json is committed to the data repo; it once carried the data folder's full path, user name included.
+		health = json.loads((self.data / "machines" / machine / "health.json").read_text(encoding="utf-8"))
+
+		self.assertEqual([check["check"] for check in health if self.base.name in check["detail"] + check["fix"]], [])
 		self.assertEqual(result["setup"]["salt"], "created")
 		self.assertEqual([check["status"] for check in result["checks"] if check["check"] == "salt"], ["pass"])
 
