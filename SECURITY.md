@@ -2,6 +2,8 @@
 
 ## What goes where
 
+![Code is public, raw transcripts and the salt stay on your machine, and only metadata reaches your private data repo.](docs/assets/diagrams/what-goes-where.svg)
+
 | Data | Where it goes |
 |---|---|
 | Raw transcripts, session records, paths, command output | Stay on each machine under `~/.agent-factory/`. Never in git |

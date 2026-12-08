@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 300" width="920" height="300" role="img" aria-labelledby="title desc">
+  <title id="title">What goes where</title>
+  <desc id="desc">The public tool repo holds code, prompts, defaults and tests, and runs on your machine. Your machine keeps raw transcripts, the salt and backups under ~/.agent-factory, never in git. Only metadata goes to your private data repo: IDs, counts, salted hashes and approved guidance. Session text for drafting goes to your own Claude Code or Codex, under your own plan.</desc>
+  <!-- Light cards and grey lines read on light and dark pages alike, so no colour-scheme switch is needed. -->
+  <style>
+    .box { fill: #f6f8fa; stroke: #d0d7de; }
+    .t { fill: #1f2328; font: 600 15px system-ui, -apple-system, "Segoe UI", sans-serif; }
+    .s { fill: #59636e; font: 12.5px system-ui, -apple-system, "Segoe UI", sans-serif; }
+    .m { fill: #59636e; font: 12px ui-monospace, SFMono-Regular, Consolas, monospace; }
+    .line { stroke: #8c959f; fill: none; stroke-width: 1.6; }
+    .head { fill: #8c959f; }
+    .pub { fill: #dafbe1; stroke: #1a7f37; } .pubt { fill: #1a7f37; }
+    .prv { fill: #fff8c5; stroke: #9a6700; } .prvt { fill: #9a6700; }
+    .nev { fill: #ffebe9; stroke: #cf222e; } .nevt { fill: #cf222e; }
+    .tag { font: 600 11.5px system-ui, -apple-system, "Segoe UI", sans-serif; }
+  </style>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path class="head" d="M0 0 L10 5 L0 10 z"/>
+    </marker>
+  </defs>
+
+  <rect class="box" x="10" y="20" width="230" height="140" rx="10"/>
+  <text class="t" x="30" y="52">Public tool repo</text>
+  <rect class="pub" x="30" y="64" width="58" height="22" rx="11"/>
+  <text class="tag pubt" x="59" y="79" text-anchor="middle">public</text>
+  <text class="s" x="30" y="112">code and prompts</text>
+  <text class="s" x="30" y="132">defaults and tests</text>
+
+  <rect class="box" x="345" y="20" width="230" height="140" rx="10"/>
+  <text class="t" x="365" y="52">This machine</text>
+  <rect class="nev" x="365" y="64" width="94" height="22" rx="11"/>
+  <text class="tag nevt" x="412" y="79" text-anchor="middle">never in git</text>
+  <text class="m" x="365" y="108">~/.agent-factory/</text>
+  <text class="s" x="365" y="130">raw transcripts</text>
+  <text class="s" x="365" y="150">salt and backups</text>
+
+  <rect class="box" x="680" y="20" width="230" height="140" rx="10"/>
+  <text class="t" x="700" y="52">Your data repo</text>
+  <rect class="prv" x="700" y="64" width="64" height="22" rx="11"/>
+  <text class="tag prvt" x="732" y="79" text-anchor="middle">private</text>
+  <text class="s" x="700" y="112">IDs, counts, salted hashes</text>
+  <text class="s" x="700" y="132">approved guidance</text>
+
+  <path class="line" d="M240 90 H343" marker-end="url(#arrow)"/>
+  <rect class="box" x="254" y="77" width="74" height="24" rx="12"/>
+  <text class="s" x="291" y="94" text-anchor="middle">runs here</text>
+
+  <path class="line" d="M575 90 H678" marker-end="url(#arrow)"/>
+  <rect class="box" x="580" y="77" width="94" height="24" rx="12"/>
+  <text class="s" x="627" y="94" text-anchor="middle">metadata only</text>
+
+  <path class="line" d="M460 160 V222" marker-end="url(#arrow)"/>
+  <rect class="box" x="470" y="179" width="180" height="24" rx="12"/>
+  <text class="s" x="560" y="196" text-anchor="middle">session text, to draft rules</text>
+
+  <rect class="box" x="345" y="224" width="230" height="64" rx="10"/>
+  <text class="t" x="460" y="251" text-anchor="middle">Your Claude Code / Codex</text>
+  <text class="s" x="460" y="272" text-anchor="middle">under your own plan</text>
+</svg>

@@ -19,6 +19,8 @@ agent-factory closes that loop:
 
 ## How it works
 
+![Your sessions are captured daily, rules are drafted weekly, you approve the PR, and sync --apply writes them into your agents.](docs/assets/diagrams/weekly-loop.svg)
+
 - **Daily:** captures new sessions on each machine with [claudex](https://github.com/utensils/claudex). Raw transcripts stay on the machine. Only metadata goes to git.
 - **Weekly:** triages and tags sessions, then drafts and checks candidate rules. It merges evidence from every machine and opens one **approval PR** that changes `guidance/`.
 - **You approve** by merging that PR. You can edit or delete any line first.
@@ -131,6 +133,8 @@ Every command accepts `--json`. The commands below use the Windows form; on Linu
 The PR also shows **Guidance in use**: work days each skill loaded, and whether each rule's target problems got rarer. A work day is one project on one day, whichever agents worked on it. Agents whose traces can't show this are listed as "not measured".
 
 ## Where things live
+
+![Code is public, raw transcripts and the salt stay on your machine, and only metadata reaches your private data repo.](docs/assets/diagrams/what-goes-where.svg)
 
 | Path | Holds | In git |
 |---|---|---|

@@ -215,7 +215,7 @@ class PublishedTextTests(unittest.TestCase):
 		for name in filter(None, listed):
 			path = SOURCE / name
 
-			if path.suffix not in {".md", ".py", ".toml", ".json", ".yml", ".yaml", ".txt", ".cmd", ".ps1"} and path.name not in {"af", "LICENSE", ".gitignore"}:
+			if path.suffix not in {".md", ".py", ".toml", ".json", ".yml", ".yaml", ".txt", ".cmd", ".ps1", ".svg"} and path.name not in {"af", "LICENSE", ".gitignore"}:
 				continue
 
 			text = path.read_bytes().decode("utf-8")
