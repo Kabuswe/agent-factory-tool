@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 212" width="920" height="212" role="img" aria-labelledby="title desc">
+  <title id="title">How agent-factory works</title>
+  <desc id="desc">Your agent sessions are captured daily, with raw text kept on the machine. Each week, rules are drafted from repeated corrections. You review and merge the approval PR. sync --apply writes the rules and skills into your agents' files, and the next sessions start with them.</desc>
+  <!-- Light cards and grey lines read on light and dark pages alike, so no colour-scheme switch is needed. -->
+  <style>
+    .box { fill: #f6f8fa; stroke: #d0d7de; }
+    .you { fill: #ddf4ff; stroke: #0969da; }
+    .t { fill: #1f2328; font: 600 15px system-ui, -apple-system, "Segoe UI", sans-serif; }
+    .s { fill: #59636e; font: 12.5px system-ui, -apple-system, "Segoe UI", sans-serif; }
+    .m { fill: #1f2328; font: 600 14px ui-monospace, SFMono-Regular, Consolas, monospace; }
+    .line { stroke: #8c959f; fill: none; stroke-width: 1.6; }
+    .head { fill: #8c959f; }
+  </style>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path class="head" d="M0 0 L10 5 L0 10 z"/>
+    </marker>
+  </defs>
+
+  <rect class="box" x="10" y="20" width="156" height="100" rx="10"/>
+  <text class="t" x="88" y="56" text-anchor="middle">Your sessions</text>
+  <text class="s" x="88" y="80" text-anchor="middle">Claude Code, Codex,</text>
+  <text class="s" x="88" y="98" text-anchor="middle">Copilot, Gemini CLI</text>
+
+  <rect class="box" x="196" y="20" width="156" height="100" rx="10"/>
+  <text class="t" x="274" y="56" text-anchor="middle">Daily capture</text>
+  <text class="s" x="274" y="80" text-anchor="middle">metadata to git,</text>
+  <text class="s" x="274" y="98" text-anchor="middle">raw text stays local</text>
+
+  <rect class="box" x="382" y="20" width="156" height="100" rx="10"/>
+  <text class="t" x="460" y="56" text-anchor="middle">Weekly drafts</text>
+  <text class="s" x="460" y="80" text-anchor="middle">rules from repeated</text>
+  <text class="s" x="460" y="98" text-anchor="middle">corrections</text>
+
+  <rect class="you" x="568" y="20" width="156" height="100" rx="10" stroke-width="2"/>
+  <text class="t" x="646" y="56" text-anchor="middle">You approve</text>
+  <text class="s" x="646" y="80" text-anchor="middle">review and merge</text>
+  <text class="s" x="646" y="98" text-anchor="middle">the approval PR</text>
+
+  <rect class="box" x="754" y="20" width="156" height="100" rx="10"/>
+  <text class="m" x="832" y="56" text-anchor="middle">sync --apply</text>
+  <text class="s" x="832" y="80" text-anchor="middle">rules and skills into</text>
+  <text class="s" x="832" y="98" text-anchor="middle">your agents' files</text>
+
+  <path class="line" d="M166 70 H194" marker-end="url(#arrow)"/>
+  <path class="line" d="M352 70 H380" marker-end="url(#arrow)"/>
+  <path class="line" d="M538 70 H566" marker-end="url(#arrow)"/>
+  <path class="line" d="M724 70 H752" marker-end="url(#arrow)"/>
+
+  <path class="line" d="M832 120 V176 H88 V122" marker-end="url(#arrow)" stroke-dasharray="5 4"/>
+  <rect class="box" x="330" y="163" width="260" height="26" rx="13"/>
+  <text class="s" x="460" y="181" text-anchor="middle">Next sessions start with the new rules</text>
+</svg>

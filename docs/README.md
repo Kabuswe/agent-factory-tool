@@ -2,6 +2,8 @@
 
 **Stop telling your coding agents the same thing twice.** agent-factory reads your past Claude Code, Codex, GitHub Copilot and Gemini CLI sessions, finds the corrections you keep repeating, and turns them into short rules and skills for `CLAUDE.md`, `AGENTS.md`, `GEMINI.md` and agent skills. You approve every change in a pull request.
 
+![Your sessions are captured daily, rules are drafted weekly, you approve the PR, and sync --apply writes them into your agents.](assets/diagrams/weekly-loop.svg)
+
 Code: [Kabuswe/agent-factory-tool](https://github.com/Kabuswe/agent-factory-tool)
 
 ## Start here
