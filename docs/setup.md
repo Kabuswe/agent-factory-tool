@@ -217,8 +217,8 @@ Inventory summaries, triage, vocabulary, tagging, proposals, drafting and overla
 Either machine can run extract first; the order does not matter.
 
 1. **Run from `main`.** The weekly run pushes this machine's results to the branch the checkout is on, while ingest and the approval PR work against the default branch. A checkout on any other branch splits the two. Check with `git branch --show-current`, then `git pull`.
-2. **Prerequisites.** Run `python af.py doctor`; `codex`, `gh` and `tags` must pass:
-   - a Codex executable: the Codex desktop app's bundled one, or `codex` on PATH;
+2. **Prerequisites.** Run `python af.py doctor`; `claude`, `gh` and `tags` must pass:
+   - Codex is optional: the Codex desktop app's bundled executable or `codex` on PATH. Without it, `doctor` warns and drafts are checked with Claude;
    - `gh auth login` with push access to this repository;
    - a valid `prompts/tags.json`.
 3. **Schedule.** `python af.py init --install-schedule` registers `agent-factory-weekly` next to the daily task.

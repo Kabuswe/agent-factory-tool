@@ -100,8 +100,9 @@ class CaptureTests(unittest.TestCase):
 
 		by_name = {row["check"]: row for row in checks}
 
-		for name in ("claudex", "codex", "claude", "git", "providers"):
-			self.assertEqual(by_name[name]["status"], "fail")
+		# Codex is optional: a missing one only warns, since checks fall back to Claude.
+		for name, status in (("claudex", "fail"), ("codex", "warn"), ("claude", "fail"), ("git", "fail"), ("providers", "fail")):
+			self.assertEqual(by_name[name]["status"], status, name)
 
 			self.assertTrue(by_name[name]["fix"])
 

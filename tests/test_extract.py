@@ -3151,6 +3151,9 @@ class WeeklyCommandTests(ExtractCase):
 
 		self.assertEqual(checks["tags"]["status"], "fail")
 		self.assertEqual(checks["gh"]["status"], "fail")
+		# Codex is optional (checks fall back to Claude); Claude is not.
+		self.assertEqual(checks["codex"]["status"], "warn")
+		self.assertEqual(checks["claude"]["status"], "fail")
 		self.assertEqual(checks["weekly stale"]["status"], "warn")
 		self.assertEqual(checks["approval error"]["status"], "warn")
 		self.assertIn("gh auth login", checks["approval error"]["fix"])

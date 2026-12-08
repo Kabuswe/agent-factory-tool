@@ -145,7 +145,10 @@ def check(config, root=None):
 
 		ok, _ = command(args + ["--version"]) if args else (False, "")
 
-		add(name, "pass" if ok else "fail", "executable responds" if ok else "executable unavailable", fix)
+		# Codex is optional: without it, candidate checks run on Claude.
+		missing = ("warn", "not installed; drafts are checked with Claude") if name == "codex" else ("fail", "executable unavailable")
+
+		add(name, *(("pass", "executable responds") if ok else missing), fix)
 
 	try:
 		tags.load(root)
