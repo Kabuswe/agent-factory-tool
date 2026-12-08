@@ -636,7 +636,7 @@ class BaselineTests(BaselineBase):
 
 		out = io.StringIO()
 
-		with patch.object(af.config, "load", return_value=self.config), patch.object(af.paths, "repo_root", return_value=self.root), contextlib.redirect_stdout(out):
+		with patch.object(af.config, "load", return_value=self.config), patch.object(af.paths, "data_root", return_value=self.root), contextlib.redirect_stdout(out):
 			code = af.main(["triage", "--all", "--no-commit", "--json"])
 
 		self.assertEqual((code, json.loads(out.getvalue())["done"]), (0, 6))
@@ -647,7 +647,7 @@ class BaselineTests(BaselineBase):
 
 		out = io.StringIO()
 
-		with patch.object(af.config, "load", return_value=self.config), patch.object(af.paths, "repo_root", return_value=self.root), contextlib.redirect_stdout(out):
+		with patch.object(af.config, "load", return_value=self.config), patch.object(af.paths, "data_root", return_value=self.root), contextlib.redirect_stdout(out):
 			code = af.main(["triage", "--sample", "6", "--no-commit", "--json"])
 
 		self.assertEqual(code, 0)
@@ -657,7 +657,7 @@ class BaselineTests(BaselineBase):
 
 	def test_cli_triage_without_mode_is_usage_error(self):
 
-		with patch.object(af.config, "load", return_value=self.config), patch.object(af.paths, "repo_root", return_value=self.root), contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+		with patch.object(af.config, "load", return_value=self.config), patch.object(af.paths, "data_root", return_value=self.root), contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
 			self.assertEqual(af.main(["triage"]), 2)
 
 

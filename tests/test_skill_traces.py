@@ -163,7 +163,7 @@ class LocalCache(unittest.TestCase):
 		self.local = self.base / "home"
 		self.root = self.base / "repo"
 		self.enterContext(patch.dict(os.environ, {"AF_HOME": str(self.local)}))
-		self.enterContext(patch.object(paths, "repo_root", return_value=self.root))
+		self.enterContext(patch.object(paths, "data_root", return_value=self.root))
 		self.machine = paths.initialize(self.root)
 		self.directory = paths.machine_dir(self.root)
 		self.settings = config.load(ROOT)

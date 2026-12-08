@@ -4,7 +4,7 @@ import json
 import re
 import shutil
 
-from . import claude, privacy, runstate
+from . import claude, paths, privacy, runstate
 
 AGENTS = ("claude", "codex", "copilot", "gemini")
 AGENT_NAMES = {"claude": "Claude", "codex": "Codex", "copilot": "Copilot", "gemini": "Gemini"}
@@ -396,8 +396,8 @@ def lint(directory, items, settings) -> list:
 def _call(config, root, name, payload, result):
 
 	settings = config["guidance"]
-	prompt = (root / "prompts" / f"{name}.md").read_text(encoding="utf-8")
-	schema = runstate.read_json(root / "prompts" / f"{name}.schema.json")
+	prompt = paths.prompt_file(f"{name}.md").read_text(encoding="utf-8")
+	schema = runstate.read_json(paths.prompt_file(f"{name}.schema.json"))
 	call = claude.call(config, prompt, schema, json.dumps(payload, ensure_ascii=False), model=settings["compose_model"], effort=settings["compose_effort"])
 
 	result["calls"] += 1

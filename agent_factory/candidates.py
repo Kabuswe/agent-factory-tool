@@ -70,9 +70,8 @@ def parse(text, fields=FILE_FIELDS) -> dict:
 
 def _model_files(root, name):
 
-	directory = root / "prompts"
-	prompt = (directory / f"{name}.md").read_text(encoding="utf-8").rstrip()
-	schema = runstate.read_json(directory / f"{name}.schema.json")
+	prompt = paths.prompt_file(f"{name}.md").read_text(encoding="utf-8").rstrip()
+	schema = runstate.read_json(paths.prompt_file(f"{name}.schema.json"))
 
 	return prompt, schema
 

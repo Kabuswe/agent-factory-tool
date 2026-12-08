@@ -6,6 +6,7 @@ from collections import Counter
 from datetime import datetime, timedelta, timezone
 
 from . import approvals, candidates, gitsync, guidance, ingest, paths, runstate, spend
+from . import usage as guidance_usage
 
 
 
@@ -55,7 +56,7 @@ def _next_step(state, failure):
 
 def generate(root=None):
 
-	root = root or paths.repo_root()
+	root = root or paths.data_root()
 	lines = ["# Agent factory status", ""]
 	directories = sorted((root / "machines").glob("*/"))
 
@@ -98,6 +99,11 @@ def generate(root=None):
 	for item in items:
 		if item["status"] == "held":
 			lines.append(f"{item['id']}: {item['held_reason']}")
+
+	try:
+		lines.extend(["", "## Guidance in use", guidance_usage.markdown(guidance_usage.report(root))])
+	except Exception as exc:
+		lines.extend(["", "## Guidance in use", f"Unavailable ({type(exc).__name__})"])
 
 	lines.append("")
 

@@ -89,7 +89,7 @@ def quarantine(record, rows):
 
 def capture(config, root=None, no_commit=False, after_item=None):
 
-	root = root or paths.repo_root()
+	root = root or paths.data_root()
 	machine = paths.machine_id()
 	directory = paths.machine_dir(root, machine)
 	run_id = uuid.uuid4().hex

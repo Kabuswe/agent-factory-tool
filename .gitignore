@@ -1,3 +1,9 @@
 .codex-run/
 __pycache__/
 *.py[cod]
+
+# Your data lives in your private data repo (af.py init --data), never here.
+/machines/
+/registry/
+/guidance/
+/STATUS.md

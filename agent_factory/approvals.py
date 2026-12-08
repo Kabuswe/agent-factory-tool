@@ -12,6 +12,7 @@ from datetime import date
 from pathlib import Path
 
 from . import candidates, count, gitsync, guidance, paths, privacy, release, runstate, tags
+from . import usage as guidance_usage
 from .ingest import ITEM_FIELDS
 
 GUIDANCE = "guidance"
@@ -356,6 +357,12 @@ def _body(items, proposals, directory, ids, deferred, tag_ids, settings):
 
 	if held:
 		lines.extend(["", "## Held conflicts", *held])
+
+	try:
+		lines.extend(["", "## Guidance in use", *guidance_usage.markdown(guidance_usage.report(directory.parent)).splitlines()])
+	except Exception:
+		# The usage view is informative; a gap in it must not block the approval PR.
+		pass
 
 	lines.extend(["", INSTRUCTIONS])
 

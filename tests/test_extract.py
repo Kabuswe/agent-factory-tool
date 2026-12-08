@@ -17,7 +17,7 @@ from pathlib import Path
 from unittest.mock import Mock, call, patch
 
 import af
-from agent_factory import approvals, candidates, claude, codex, config, count, digest, doctor, export, gitsync, ingest, inventory, paths, privacy, release, runstate, schedule, spend, stage, status, tags, triage
+from agent_factory import approvals, candidates, claude, codex, config, count, digest, doctor, export, gitsync, ingest, inventory, paths, privacy, release, runstate, schedule, spend, stage, status, tags, triage, usage
 
 SOURCE = Path(__file__).resolve().parent.parent
 
@@ -2827,7 +2827,7 @@ class WeeklyTests(ExtractCase):
 	def record_steps(self, **results):
 
 		stack = ExitStack()
-		operations = {approvals: ("settle", "open_or_update"), inventory: ("refresh",), triage: ("baseline",), tags: ("retag_other", "build_vocabulary", "assign", "propose"), count: ("tally",), candidates: ("extract",), ingest: ("run",), status: ("generate",)}
+		operations = {approvals: ("settle", "open_or_update"), inventory: ("refresh",), triage: ("baseline",), tags: ("retag_other", "build_vocabulary", "assign", "propose"), count: ("tally",), usage: ("weekly",), candidates: ("extract",), ingest: ("run",), status: ("generate",)}
 
 		def record(name):
 			def work(*args, **kwargs):
@@ -2847,7 +2847,7 @@ class WeeklyTests(ExtractCase):
 
 			return record(name)()
 
-		names = {"open_or_update": "approvals", "refresh": "inventory", "baseline": "triage", "retag_other": "retag", "build_vocabulary": "vocabulary", "tally": "count", "run": "ingest", "generate": "status"}
+		names = {"open_or_update": "approvals", "refresh": "inventory", "baseline": "triage", "retag_other": "retag", "build_vocabulary": "vocabulary", "tally": "count", "weekly": "usage", "run": "ingest", "generate": "status"}
 
 		for module, attributes in operations.items():
 			for attribute in attributes:
@@ -2866,7 +2866,7 @@ class WeeklyTests(ExtractCase):
 
 			result = self.weekly.run(self.config, self.root)
 
-		self.assertEqual(self.steps, ["settle", "pull", "retag", "inventory", "triage", "vocabulary", "assign", "propose", "count", "extract", "publish", "ingest", "approvals", "status"])
+		self.assertEqual(self.steps, ["settle", "pull", "retag", "inventory", "triage", "vocabulary", "assign", "propose", "count", "usage", "extract", "publish", "ingest", "approvals", "status"])
 		self.assertEqual(list(result), self.steps)
 		self.assertTrue(runstate.read_json(self.directory / "state.json")["last_success"]["weekly"])
 
@@ -2904,7 +2904,7 @@ class WeeklyTests(ExtractCase):
 		self.assertEqual(result["assign"]["stopped"], "cap")
 		self.assertNotIn("propose", self.steps)
 		self.assertNotIn("extract", self.steps)
-		self.assertEqual(self.steps[-5:], ["count", "publish", "ingest", "approvals", "status"])
+		self.assertEqual(self.steps[-6:], ["count", "usage", "publish", "ingest", "approvals", "status"])
 
 
 
@@ -2955,7 +2955,7 @@ class WeeklyTests(ExtractCase):
 
 		runstate.append(self.fixture / "claude_outputs.jsonl", {"facets": [{"n": 1, "friction": ["verify"], "helped": []}]})
 
-		with patch.object(triage, "baseline") as baseline, patch.object(config, "load", return_value=self.config), patch.object(paths, "repo_root", return_value=self.root), contextlib.redirect_stdout(io.StringIO()) as output:
+		with patch.object(triage, "baseline") as baseline, patch.object(config, "load", return_value=self.config), patch.object(paths, "data_root", return_value=self.root), contextlib.redirect_stdout(io.StringIO()) as output:
 
 			self.assertEqual(af.main(["weekly", "--no-commit", "--limit", "1", "--json"]), 0)
 
@@ -3151,10 +3151,13 @@ class WeeklyCommandTests(ExtractCase):
 
 		self.assertEqual(checks["tags"]["status"], "fail")
 		self.assertEqual(checks["gh"]["status"], "fail")
+		# Codex is optional (checks fall back to Claude); Claude is not.
+		self.assertEqual(checks["codex"]["status"], "warn")
+		self.assertEqual(checks["claude"]["status"], "fail")
 		self.assertEqual(checks["weekly stale"]["status"], "warn")
 		self.assertEqual(checks["approval error"]["status"], "warn")
 		self.assertIn("gh auth login", checks["approval error"]["fix"])
-		self.assertIn("python af.py weekly", checks["approval error"]["fix"])
+		self.assertIn(paths.af("weekly"), checks["approval error"]["fix"])
 		self.assertNotIn("private diagnostic", checks["approval error"]["detail"])
 		self.assertTrue(any(entry.args[0] == [*self.config["extract"]["gh_command"], "auth", "status"] for entry in command.call_args_list))
 

@@ -1,0 +1,21 @@
+# GitHub Pages: Settings > Pages > Deploy from a branch > main, /docs.
+# docs/README.md becomes the home page.
+title: agent-factory
+description: >-
+  Stop telling your coding agents the same thing twice. Turns repeated corrections
+  from Claude Code, Codex, Copilot and Gemini CLI sessions into reviewed CLAUDE.md,
+  AGENTS.md and GEMINI.md rules and agent skills.
+url: https://kabuswe.github.io
+baseurl: /agent-factory-tool
+repository: Kabuswe/agent-factory-tool
+theme: jekyll-theme-minimal
+# GitHub Pages turns most of these on by default; listing them makes local builds match.
+plugins:
+  - jekyll-optional-front-matter
+  - jekyll-default-layout
+  - jekyll-titles-from-headings
+  - jekyll-relative-links
+  - jekyll-readme-index
+  - jekyll-seo-tag
+relative_links:
+  enabled: true

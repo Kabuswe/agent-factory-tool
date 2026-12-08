@@ -5,7 +5,7 @@ import argparse
 import json
 import sys
 
-from agent_factory import baseline, candidates, config, count, doctor, export, guidance, ingest, inventory, paths, reconcile, release, render, runstate, schedule, skill_traces, status, triage, weekly
+from agent_factory import baseline, candidates, config, count, datarepo, doctor, export, guidance, ingest, inventory, paths, reconcile, release, render, runstate, schedule, setup, skill_traces, status, triage, usage, weekly
 
 STAGES = [export.capture, status.generate]
 
@@ -15,13 +15,15 @@ def main(argv=None):
 
 	parser = argparse.ArgumentParser(description="Local session capture with content-free git metadata")
 
-	parser.add_argument("command", choices=("init", "doctor", "export", "status", "run", "triage", "inventory", "extract", "ingest", "weekly", "lint", "render", "sync", "skill-traces"))
+	parser.add_argument("command", choices=("init", "doctor", "export", "status", "run", "triage", "inventory", "extract", "ingest", "weekly", "lint", "render", "sync", "skill-traces", "usage"))
 
 	parser.add_argument("--json", action="store_true")
 
 	parser.add_argument("--no-commit", action="store_true")
 
 	parser.add_argument("--install-schedule", action="store_true")
+
+	parser.add_argument("--data", metavar="FOLDER", help="init: create or adopt the private data repo at FOLDER and remember it")
 
 	parser.add_argument("--limit", type=int, metavar="N", help="weekly: tag up to N pending facets and skip triage catch-up")
 
@@ -48,6 +50,9 @@ def main(argv=None):
 	parser.add_argument("--resume", action="store_true", help="sync: clear a local rollback pin")
 
 	args = parser.parse_args(argv)
+
+	if args.data is not None and args.command != "init":
+		parser.error("--data is only available for init")
 
 	if args.limit is not None:
 		if args.command != "weekly":
@@ -77,7 +82,20 @@ def main(argv=None):
 	try:
 
 		settings = config.load()
-		root = paths.repo_root()
+		created = datarepo.create(args.data) if args.data else None
+		root = paths.data_root()
+
+		if not datarepo.ready(root):
+			print(json.dumps({"error": datarepo.SETUP_HINT}) if args.json else datarepo.SETUP_HINT, file=sys.stderr)
+
+			return 2
+
+		if not root.is_dir():
+			message = f"Data folder not found: {root}. Run: {paths.af('init --data <folder>')}"
+
+			print(json.dumps({"error": message}) if args.json else message, file=sys.stderr)
+
+			return 2
 
 		if args.command in ("run", "weekly") and settings["schedule"].get("paused"):
 			result = {"paused": True, "reason": "schedule.paused is set in the local config"}
@@ -88,10 +106,17 @@ def main(argv=None):
 
 		if args.command in ("init", "doctor"):
 			if args.command == "init":
-				paths.initialize(root)
+				machine = paths.initialize(root)
+				first_run = {**setup.ensure_salt(root, machine), **setup.ensure_claudex_config(settings)}
+				# The salt may be new; doctor must see it.
+				settings = config.load()
 
 				if args.install_schedule:
-					schedule.install(settings, root)
+					# Only Windows tasks can be installed; cron is the user's own file, so print its lines instead of failing.
+					if paths.platform() == "windows":
+						schedule.install(settings, paths.repo_root())
+					else:
+						first_run["schedule"] = "Add the two crontab lines above with: crontab -e"
 
 			checks = doctor.check(settings, root)
 			result = checks
@@ -99,10 +124,20 @@ def main(argv=None):
 
 			if args.command == "init":
 
-				command = schedule.preview(settings, root)
-				result = {"checks": checks, "schedule_command": command}
+				command = schedule.preview(settings, paths.repo_root())
+				result = {"checks": checks, "schedule_command": command, "data": created, "setup": first_run}
 
-				text += "\nSchedule command (explicit installation only):\n" + command
+				if paths.platform() != "windows":
+					text += "\nCrontab lines:\n" + command
+				elif not args.install_schedule:
+					# The full Register-ScheduledTask command is long; --json still carries it.
+					first_run["schedule"] = "Create the daily and weekly tasks: " + paths.af("init --install-schedule")
+
+				data_steps = ((created or {}).get("next") or "").split(" Then: ")
+				steps = [note for note in (*data_steps, first_run.get("detail"), first_run.get("schedule")) if note]
+
+				if steps:
+					text += "\n\nNext:\n" + "\n".join(f"- {step}" for step in steps)
 
 			print(json.dumps(result) if args.json else text)
 
@@ -151,6 +186,13 @@ def main(argv=None):
 			print(json.dumps({"problems": problems}) if args.json else "\n".join(problems) or "guidance passes lint")
 
 			return int(bool(problems))
+		elif args.command == "usage":
+
+			report = usage.report(root)
+
+			print(json.dumps(report) if args.json else usage.markdown(report))
+
+			return 0
 		elif args.command == "render":
 
 			result = render.render(settings, root, apply=args.apply)
@@ -193,7 +235,7 @@ def main(argv=None):
 	except Exception as exc:
 
 		# RuntimeError messages are composed by agent_factory and never carry transcript content.
-		message = "Machine not initialized; run python af.py init" if isinstance(exc, FileNotFoundError) else (f"Command failed: {exc}" if isinstance(exc, RuntimeError) else f"Command failed ({type(exc).__name__}); run python af.py doctor")
+		message = "Machine not initialized; run " + paths.af("init") if isinstance(exc, FileNotFoundError) else (f"Command failed: {exc}" if isinstance(exc, RuntimeError) else f"Command failed ({type(exc).__name__}); run {paths.af('doctor')}")
 
 		print(json.dumps({"error": message}) if args.json else message, file=sys.stderr)
 

@@ -142,7 +142,7 @@ def render(config, root, *, apply=False, source=None) -> dict:
 	items = {path.stem: candidates.read(path, ITEM_FIELDS) for path in sorted((root / "registry" / "items").glob("*.md"))}
 
 	if problems := guidance.lint(directory, items, config["guidance"]):
-		raise RuntimeError(f"guidance fails lint ({len(problems)} problems); run python af.py lint")
+		raise RuntimeError(f"guidance fails lint ({len(problems)} problems); run {paths.af('lint')}")
 
 	files = plan(config, root, source)
 	changes = [_change(path, _read(path), text) for path, text in files.items() if _read(path) != text]

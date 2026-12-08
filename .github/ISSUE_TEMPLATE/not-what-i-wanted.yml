@@ -1,0 +1,20 @@
+name: Doesn't work the way I want
+description: It works, but not how you need it to. Requests welcome.
+labels: [request]
+body:
+  - type: textarea
+    id: goal
+    attributes:
+      label: What you're trying to do
+    validations:
+      required: true
+  - type: textarea
+    id: today
+    attributes:
+      label: What happens today
+    validations:
+      required: true
+  - type: textarea
+    id: want
+    attributes:
+      label: What you'd want instead

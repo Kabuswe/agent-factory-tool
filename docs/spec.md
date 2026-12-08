@@ -109,7 +109,7 @@ All idempotent, all with `--json`, all resumable.
 | Command | Does |
 |---|---|
 | `af init` | Creates local config and folders, runs `doctor` and previews both schedules. `--install-schedule` registers both Windows tasks. |
-| `af doctor` | Pass/warn/fail per check with the exact fix: git, gh auth, push access, Python, claudex (native or WSL `-d Debian`) and its provider roots, a working Codex executable, Claude login, scheduled task, staleness of each stage, disk space. Failures raise a Windows notification. |
+| `af doctor` | Pass/warn/fail per check with the exact fix: git, gh auth, push access, Python, claudex (native or in WSL) and its provider roots, a working Codex executable, Claude login, scheduled task, staleness of each stage, disk space. Failures raise a Windows notification. |
 | `af export` | `claudex index`, then export new or changed sessions, ledger line per version, advance watermark after each item. |
 | `af triage` | One facet per new session. Claude Code: copy `/insights` facets. Codex and Copilot: headless agent with the same fields plus `provider`, `parent_session_id`, `machine`. |
 | `af extract` | Tally local tag evidence, then draft and verify candidate items. |

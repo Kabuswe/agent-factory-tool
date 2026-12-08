@@ -13,6 +13,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
 import af
@@ -99,8 +100,9 @@ class CaptureTests(unittest.TestCase):
 
 		by_name = {row["check"]: row for row in checks}
 
-		for name in ("claudex", "codex", "claude", "git", "providers"):
-			self.assertEqual(by_name[name]["status"], "fail")
+		# Codex is optional: a missing one only warns, since checks fall back to Claude.
+		for name, status in (("claudex", "fail"), ("codex", "warn"), ("claude", "fail"), ("git", "fail"), ("providers", "fail")):
+			self.assertEqual(by_name[name]["status"], status, name)
 
 			self.assertTrue(by_name[name]["fix"])
 
@@ -229,7 +231,7 @@ class CaptureTests(unittest.TestCase):
 			with self.assertRaises(runstate.Locked):
 				self.capture()
 
-			with patch.object(paths, "repo_root", return_value=self.root), patch.object(config, "load", return_value=self.config), contextlib.redirect_stderr(io.StringIO()):
+			with patch.object(paths, "data_root", return_value=self.root), patch.object(config, "load", return_value=self.config), contextlib.redirect_stderr(io.StringIO()):
 				self.assertEqual(af.main(["export", "--no-commit"]), 3)
 
 		runstate.atomic_json(self.local / "lock", {"pid": os.getpid(), "host": socket.gethostname(), "started": "2000-01-01T00:00:00+00:00"})
@@ -559,7 +561,7 @@ class CaptureTests(unittest.TestCase):
 
 
 	def test_run_calls_capture_then_status(self):
-		with patch.object(paths, "repo_root", return_value=self.root), patch.object(config, "load", return_value=self.config), contextlib.redirect_stdout(io.StringIO()):
+		with patch.object(paths, "data_root", return_value=self.root), patch.object(config, "load", return_value=self.config), contextlib.redirect_stdout(io.StringIO()):
 			self.assertEqual(af.main(["run", "--json", "--no-commit"]), 0)
 
 		self.assertTrue((self.root / "STATUS.md").exists())
@@ -576,7 +578,7 @@ class CaptureTests(unittest.TestCase):
 
 		output = io.StringIO()
 
-		with patch.object(paths, "repo_root", return_value=self.root), patch.object(config, "load", return_value=self.config), patch.object(export, "capture") as capture, patch.object(af.weekly, "run") as weekly, contextlib.redirect_stdout(output):
+		with patch.object(paths, "data_root", return_value=self.root), patch.object(config, "load", return_value=self.config), patch.object(export, "capture") as capture, patch.object(af.weekly, "run") as weekly, contextlib.redirect_stdout(output):
 			self.assertEqual(af.main(["run", "--json"]), 0)
 			self.assertEqual(af.main(["weekly", "--json"]), 0)
 
@@ -630,7 +632,7 @@ class CaptureTests(unittest.TestCase):
 
 
 	def test_init_only_previews_schedule(self):
-		with patch.object(paths, "repo_root", return_value=self.root), patch.object(config, "load", return_value=self.config), patch.object(doctor, "check", return_value=[]), patch.object(schedule, "install") as installer, contextlib.redirect_stdout(io.StringIO()):
+		with patch.object(paths, "data_root", return_value=self.root), patch.object(config, "load", return_value=self.config), patch.object(doctor, "check", return_value=[]), patch.object(schedule, "install") as installer, contextlib.redirect_stdout(io.StringIO()):
 			self.assertEqual(af.main(["init", "--json"]), 0)
 
 			installer.assert_not_called()
@@ -686,14 +688,20 @@ class CaptureTests(unittest.TestCase):
 
 		self.config["claudex"]["command"] = []
 
-		with patch.object(claudex.shutil, "which", return_value=None), patch.object(claudex.os, "name", "nt"):
+		with patch.object(claudex.shutil, "which", return_value=None), patch.object(claudex, "os", SimpleNamespace(name="nt")):
 
-			client = claudex.Claudex(self.config)
+			default = claudex.Claudex(self.config)
 
-		self.assertEqual(client.command[:5], ["wsl.exe", "-d", "Debian", "-e", "bash"])
-		self.assertEqual(client.command[5:], ["-lc", 'exec claudex "$@"', "claudex"])
+			self.config["claudex"]["wsl_distro"] = "Debian"
 
-		self.assertEqual(client.timeout, 900)
+			named = claudex.Claudex(self.config)
+
+		# Unset uses your default WSL distro; a configured one is passed with -d.
+		self.assertEqual(default.command, ["wsl.exe", "-e", "bash", "-lc", 'exec claudex "$@"', "claudex"])
+		self.assertEqual(named.command[:5], ["wsl.exe", "-d", "Debian", "-e", "bash"])
+		self.assertEqual(named.command[5:], ["-lc", 'exec claudex "$@"', "claudex"])
+
+		self.assertEqual(default.timeout, 900)
 
 
 

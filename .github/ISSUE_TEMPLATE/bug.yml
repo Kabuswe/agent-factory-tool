@@ -1,0 +1,35 @@
+name: Something broke
+description: A command failed or gave a wrong result.
+labels: [bug]
+body:
+  - type: input
+    id: command
+    attributes:
+      label: Command you ran
+      placeholder: py -3.11 af.py weekly
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: textarea
+    id: happened
+    attributes:
+      label: What happened
+      description: The error or output. Check it holds no private paths or session text before posting.
+    validations:
+      required: true
+  - type: textarea
+    id: doctor
+    attributes:
+      label: Output of `af.py doctor --json`
+      description: It shows local folder paths, which can include your user name. Replace them before posting.
+      render: json
+  - type: input
+    id: setup
+    attributes:
+      label: OS and agents you use
+      placeholder: Windows 11 with WSL Ubuntu; Claude Code and Codex

@@ -106,7 +106,7 @@ def scale(cost, delta, measured):
 
 def estimate(config, root=None):
 
-	root = root or paths.repo_root()
+	root = root or paths.data_root()
 	machine = paths.machine_id()
 	directory = paths.machine_dir(root, machine)
 	fit_from, rows, meta = source(root, machine)
@@ -141,7 +141,7 @@ def span_minutes(meta):
 
 def report(config, root=None):
 
-	root = root or paths.repo_root()
+	root = root or paths.data_root()
 	machine = paths.machine_id()
 	directory = paths.machine_dir(root, machine)
 	rows = runstate.ledger(directory / "triage-calls.jsonl")

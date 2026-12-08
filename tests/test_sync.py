@@ -301,7 +301,7 @@ class SyncTests(ExtractCase):
 		# Push v1.1.0, simulate export failure during `af run` -> sync must STILL converge!
 		self._push_release(version="1.1.0", status="promoted", rule_text="Verify live output before handoff.", eval_status="passed")
 
-		with patch.object(af.paths, "repo_root", return_value=self.root), patch.object(af.config, "load", return_value=self.config), patch.object(export, "capture", side_effect=RuntimeError("capture down")), contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+		with patch.object(af.paths, "data_root", return_value=self.root), patch.object(af.config, "load", return_value=self.config), patch.object(export, "capture", side_effect=RuntimeError("capture down")), contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
 			code = af.main(["run", "--json", "--no-commit"])
 
 		self.assertEqual(code, 1)

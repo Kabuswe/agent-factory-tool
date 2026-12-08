@@ -374,8 +374,8 @@ def _refresh(config, root, machine, directory, run_id):
 	model = config["extract"]["tag_model"]
 	batches = [pending[index:index + BATCH_SIZE] for index in range(0, len(pending), BATCH_SIZE)]
 	remaining = {row["source"] for _, row in pending}
-	prompt = (root / "prompts" / "inventory.md").read_text(encoding="utf-8") if batches else ""
-	schema = runstate.read_json(root / "prompts" / "inventory.schema.json") if batches else {}
+	prompt = paths.prompt_file("inventory.md").read_text(encoding="utf-8") if batches else ""
+	schema = runstate.read_json(paths.prompt_file("inventory.schema.json")) if batches else {}
 
 	def work(batch):
 

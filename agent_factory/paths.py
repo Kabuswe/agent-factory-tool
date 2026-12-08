@@ -4,6 +4,7 @@ import os
 import re
 import secrets
 import socket
+import sys
 import tomllib
 from datetime import datetime, timezone
 from pathlib import Path
@@ -16,12 +17,53 @@ def now():
 
 
 def repo_root():
+	"""The tool checkout: code, prompts, schemas and default config."""
+
 	return Path(__file__).resolve().parent.parent
+
+
+
+def platform() -> str:
+	"""windows, macos or linux: picks the install and run commands that hints print."""
+
+	if os.name == "nt":
+		return "windows"
+
+	return "macos" if sys.platform == "darwin" else "linux"
+
+
+
+def af(arguments: str) -> str:
+	"""The command to run the tool on this machine: python on Windows, python3 elsewhere."""
+
+	return ("python" if platform() == "windows" else "python3") + " af.py " + arguments
 
 
 
 def home():
 	return Path(os.environ.get("AF_HOME", Path.home() / ".agent-factory")).expanduser().resolve()
+
+
+
+def data_root():
+	"""Where machines/, registry/, guidance/ and STATUS.md live: AF_DATA, then [data] path in the local config, then the tool checkout."""
+
+	value = os.environ.get("AF_DATA")
+
+	if not value:
+
+		local = home() / "config.toml"
+
+		value = read_toml(local).get("data", {}).get("path") if local.exists() else None
+
+	return Path(value).expanduser().resolve() if value else repo_root()
+
+
+
+def prompt_file(name):
+	"""Prompts and schemas belong to the tool, never to the data repo."""
+
+	return repo_root() / "prompts" / name
 
 
 
@@ -48,7 +90,7 @@ def machine_id():
 
 
 def machine_dir(root=None, machine=None):
-	return (root or repo_root()) / "machines" / safe_part(machine or machine_id())
+	return (root or data_root()) / "machines" / safe_part(machine or machine_id())
 
 
 
