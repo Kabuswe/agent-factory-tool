@@ -3154,7 +3154,7 @@ class WeeklyCommandTests(ExtractCase):
 		self.assertEqual(checks["weekly stale"]["status"], "warn")
 		self.assertEqual(checks["approval error"]["status"], "warn")
 		self.assertIn("gh auth login", checks["approval error"]["fix"])
-		self.assertIn("python af.py weekly", checks["approval error"]["fix"])
+		self.assertIn(paths.af("weekly"), checks["approval error"]["fix"])
 		self.assertNotIn("private diagnostic", checks["approval error"]["detail"])
 		self.assertTrue(any(entry.args[0] == [*self.config["extract"]["gh_command"], "auth", "status"] for entry in command.call_args_list))
 

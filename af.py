@@ -91,7 +91,7 @@ def main(argv=None):
 			return 2
 
 		if not root.is_dir():
-			message = f"Data folder not found: {root}. Run: python af.py init --data <folder>"
+			message = f"Data folder not found: {root}. Run: {paths.af('init --data <folder>')}"
 
 			print(json.dumps({"error": message}) if args.json else message, file=sys.stderr)
 
@@ -112,7 +112,11 @@ def main(argv=None):
 				settings = config.load()
 
 				if args.install_schedule:
-					schedule.install(settings, paths.repo_root())
+					# Only Windows tasks can be installed; cron is the user's own file, so print its lines instead of failing.
+					if paths.platform() == "windows":
+						schedule.install(settings, paths.repo_root())
+					else:
+						first_run["schedule"] = "Add the two crontab lines above with: crontab -e"
 
 			checks = doctor.check(settings, root)
 			result = checks
@@ -123,9 +127,9 @@ def main(argv=None):
 				command = schedule.preview(settings, paths.repo_root())
 				result = {"checks": checks, "schedule_command": command, "data": created, "setup": first_run}
 
-				text += "\nSchedule command (explicit installation only):\n" + command
+				text += ("\nSchedule command (explicit installation only):\n" if paths.platform() == "windows" else "\nCrontab lines:\n") + command
 
-				steps = [note for note in ((created or {}).get("next"), first_run.get("detail")) if note]
+				steps = [note for note in ((created or {}).get("next"), first_run.get("detail"), first_run.get("schedule")) if note]
 
 				if steps:
 					text += "\n\nNext:\n" + "\n".join(f"- {step}" for step in steps)
@@ -226,7 +230,7 @@ def main(argv=None):
 	except Exception as exc:
 
 		# RuntimeError messages are composed by agent_factory and never carry transcript content.
-		message = "Machine not initialized; run python af.py init" if isinstance(exc, FileNotFoundError) else (f"Command failed: {exc}" if isinstance(exc, RuntimeError) else f"Command failed ({type(exc).__name__}); run python af.py doctor")
+		message = "Machine not initialized; run " + paths.af("init") if isinstance(exc, FileNotFoundError) else (f"Command failed: {exc}" if isinstance(exc, RuntimeError) else f"Command failed ({type(exc).__name__}); run {paths.af('doctor')}")
 
 		print(json.dumps({"error": message}) if args.json else message, file=sys.stderr)
 

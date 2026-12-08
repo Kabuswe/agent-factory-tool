@@ -10,6 +10,18 @@ from datetime import datetime, timezone
 
 from . import claudex, codex, paths, runstate, setup, status, tags
 
+# Install and clean-up commands per paths.platform(). Linux assumes Debian or Ubuntu.
+INSTALL = {
+	"git": {"windows": "winget install --id Git.Git -e", "macos": "brew install git", "linux": "sudo apt-get install git"},
+	"python": {"windows": "winget install --id Python.Python.3.11 -e", "macos": "brew install python@3.12", "linux": "sudo apt-get install python3"},
+	"disk": {"windows": "cleanmgr.exe", "macos": "open x-apple.systempreferences:com.apple.settings.Storage", "linux": "sudo apt-get clean"},
+}
+
+
+
+def install_hint(name):
+	return INSTALL[name][paths.platform()]
+
 
 
 def command(args, timeout=20, cwd=None):
@@ -67,11 +79,11 @@ def check(config, root=None):
 	gh_ok, _ = command([*gh_args, "auth", "status"], cwd=root)
 	gh_ready = gh_ok and remote_found
 
-	add("git", "pass" if git_ok else "fail", "git available" if git_ok else "git unavailable", "winget install --id Git.Git -e" if os.name == "nt" else "sudo apt-get install git")
+	add("git", "pass" if git_ok else "fail", "git available" if git_ok else "git unavailable", install_hint("git"))
 
 	separate = root.resolve() != paths.repo_root()
 
-	add("data repo", "pass" if separate else "warn", f"data in {root}" if separate else "data is stored in the tool checkout", "python af.py init --data <folder>")
+	add("data repo", "pass" if separate else "warn", f"data in {root}" if separate else "data is stored in the tool checkout", paths.af("init --data <folder>"))
 
 	add("repository", "pass" if repo_ok else "fail", "inside git repository" if repo_ok else "not inside git repository", "git init")
 
@@ -79,7 +91,7 @@ def check(config, root=None):
 
 	add("gh", "pass" if gh_ready else "fail", "authenticated with configured remote" if gh_ready else "configured remote absent" if gh_ok else "GitHub authentication unavailable", "gh auth login")
 
-	add("python", "pass" if sys.version_info >= (3, 11) else "fail", f"Python {sys.version.split()[0]}", "winget install --id Python.Python.3.11 -e" if os.name == "nt" else "sudo apt-get install python3.11")
+	add("python", "pass" if sys.version_info >= (3, 11) else "fail", f"Python {sys.version.split()[0]}", install_hint("python"))
 
 	client = claudex.Claudex(config)
 	version_ok = False
@@ -138,31 +150,31 @@ def check(config, root=None):
 		directory = paths.machine_dir(root)
 		state = runstate.read_json(directory / "state.json")
 
-		add("machine", "pass" if directory.is_dir() else "fail", "identity present" if directory.is_dir() else "metadata directory missing", "python af.py init")
+		add("machine", "pass" if directory.is_dir() else "fail", "identity present" if directory.is_dir() else "metadata directory missing", paths.af("init"))
 
 		salt_state, salt_detail = setup.salt_status(root, directory.name, config["projects"].get("salt"))
 
-		add("salt", salt_state, salt_detail, "python af.py init  (on a second machine, first copy ~/.agent-factory/config.toml from the first)")
+		add("salt", salt_state, salt_detail, paths.af("init  (on a second machine, first copy ~/.agent-factory/config.toml from the first)"))
 	except (OSError, ValueError, KeyError):
-		add("machine", "fail", "machine not initialized", "python af.py init")
+		add("machine", "fail", "machine not initialized", paths.af("init"))
 
 	if os.name == "nt":
 
 		ok, _ = command(["schtasks", "/Query", "/TN", "agent-factory-run"])
 		weekly_ok, _ = command(["schtasks", "/Query", "/TN", "agent-factory-weekly"])
 
-		add("schedule", "pass" if ok else "fail", "scheduled task present" if ok else "scheduled task absent", "python af.py init --install-schedule")
+		add("schedule", "pass" if ok else "fail", "scheduled task present" if ok else "scheduled task absent", paths.af("init --install-schedule"))
 
-		add("weekly task", "pass" if weekly_ok else "warn", "scheduled task present" if weekly_ok else "scheduled task absent", "python af.py init --install-schedule")
+		add("weekly task", "pass" if weekly_ok else "warn", "scheduled task present" if weekly_ok else "scheduled task absent", paths.af("init --install-schedule"))
 	else:
 
 		ok, output = command(["crontab", "-l"])
 
-		add("schedule", "pass" if ok and str(paths.repo_root() / "af") in output else "warn", "check crontab for af run", "python af.py init")
+		add("schedule", "pass" if ok and str(paths.repo_root() / "af") in output else "warn", "check crontab for af run", paths.af("init"))
 
 		weekly_ok = ok and any(str(paths.repo_root() / "af") in line and line.rstrip().endswith(" weekly") and not line.lstrip().startswith("#") for line in output.splitlines())
 
-		add("weekly task", "pass" if weekly_ok else "warn", "check crontab for af weekly", "python af.py init")
+		add("weekly task", "pass" if weekly_ok else "warn", "check crontab for af weekly", paths.af("init"))
 
 	for stage, hours in (("export", 48), ("push", 72)):
 
@@ -175,17 +187,17 @@ def check(config, root=None):
 		except (ValueError, TypeError):
 			pass
 
-		add(f"{stage} freshness", "pass" if fresh else "warn", f"success within {hours} h" if fresh else f"no success within {hours} h", "python af.py run" if stage == "export" else f'git push {config["persist"]["remote"]}')
+		add(f"{stage} freshness", "pass" if fresh else "warn", f"success within {hours} h" if fresh else f"no success within {hours} h", paths.af("run") if stage == "export" else f'git push {config["persist"]["remote"]}')
 
 	if state.get("last_success", {}).get("weekly") or (directory and (directory / "tag-counts.json").exists()):
 
 		stale = status.weekly_stale(state)
 
-		add("weekly stale", "warn" if stale else "pass", "no weekly success within 8 days" if stale else "weekly succeeded within 8 days", "python af.py weekly")
+		add("weekly stale", "warn" if stale else "pass", "no weekly success within 8 days" if stale else "weekly succeeded within 8 days", paths.af("weekly"))
 
 	approval_error = bool(state.get("approval_error"))
 
-	add("approval error", "warn" if approval_error else "pass", "GitHub approval operation failed" if approval_error else "no recorded approval failure", "gh auth login, then python af.py weekly" if approval_error else "")
+	add("approval error", "warn" if approval_error else "pass", "GitHub approval operation failed" if approval_error else "no recorded approval failure", "gh auth login, then " + paths.af("weekly") if approval_error else "")
 
 	add("git sync", "warn" if state.get("git_error") else "pass", state.get("git_error") or "no recorded git failure", "git status")
 
@@ -203,9 +215,9 @@ def check(config, root=None):
 
 		free = shutil.disk_usage(local).free
 
-		add("disk", "pass" if free >= 5 * 1024**3 else "warn", f"{free / 1024**3:.1f} GiB free", "cleanmgr.exe" if os.name == "nt" else "sudo apt-get clean")
+		add("disk", "pass" if free >= 5 * 1024**3 else "warn", f"{free / 1024**3:.1f} GiB free", install_hint("disk"))
 	except OSError:
-		add("disk", "warn", "free space unavailable", "python af.py doctor")
+		add("disk", "warn", "free space unavailable", paths.af("doctor"))
 
 	if directory and directory.is_dir():
 		runstate.atomic_json(directory / "health.json", checks)

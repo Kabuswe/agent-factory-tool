@@ -4,6 +4,7 @@ import os
 import re
 import secrets
 import socket
+import sys
 import tomllib
 from datetime import datetime, timezone
 from pathlib import Path
@@ -19,6 +20,23 @@ def repo_root():
 	"""The tool checkout: code, prompts, schemas and default config."""
 
 	return Path(__file__).resolve().parent.parent
+
+
+
+def platform() -> str:
+	"""windows, macos or linux: picks the install and run commands that hints print."""
+
+	if os.name == "nt":
+		return "windows"
+
+	return "macos" if sys.platform == "darwin" else "linux"
+
+
+
+def af(arguments: str) -> str:
+	"""The command to run the tool on this machine: python on Windows, python3 elsewhere."""
+
+	return ("python" if platform() == "windows" else "python3") + " af.py " + arguments
 
 
 

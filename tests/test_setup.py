@@ -3,13 +3,14 @@
 import json
 import os
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from agent_factory import claudex, config, paths, setup
+from agent_factory import claudex, config, doctor, paths, setup
 
 
 
@@ -128,3 +129,31 @@ class SetupTests(unittest.TestCase):
 	def test_claudex_runs_in_the_default_distro_unless_set(self):
 		self.assertEqual(claudex.wsl_command("")[:3], ["wsl.exe", "-e", "bash"])
 		self.assertEqual(claudex.wsl_command("Ubuntu")[:3], ["wsl.exe", "-d", "Ubuntu"])
+
+
+
+class PlatformHintTests(unittest.TestCase):
+	def test_platform_names_this_machine(self):
+		expected = "windows" if os.name == "nt" else ("macos" if sys.platform == "darwin" else "linux")
+
+		self.assertEqual(paths.platform(), expected)
+
+
+	def test_run_command_uses_python3_outside_windows(self):
+		for name, command in (("windows", "python af.py init"), ("macos", "python3 af.py init"), ("linux", "python3 af.py init")):
+			with self.subTest(name), patch.object(paths, "platform", return_value=name):
+				self.assertEqual(paths.af("init"), command)
+
+
+	def test_install_hints_match_the_platform(self):
+		# macOS has no apt-get; it once got Debian commands.
+		cases = {"windows": ("winget", "winget", "cleanmgr"), "macos": ("brew install git", "brew install python", "Storage"), "linux": ("apt-get install git", "apt-get install python3", "apt-get clean")}
+
+		for name, (git, python, disk) in cases.items():
+			with self.subTest(name), patch.object(paths, "platform", return_value=name):
+				self.assertIn(git, doctor.install_hint("git"))
+				self.assertIn(python, doctor.install_hint("python"))
+				self.assertIn(disk, doctor.install_hint("disk"))
+
+				if name != "linux":
+					self.assertNotIn("apt-get", " ".join(doctor.INSTALL[key][name] for key in doctor.INSTALL))

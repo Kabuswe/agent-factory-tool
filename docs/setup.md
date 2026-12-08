@@ -66,7 +66,16 @@ Capture calls no AI model. It uses no Claude or Codex plan usage.
 2. Clone the tool and your data repo.
 3. Run `python af.py init --data <data repo folder> --install-schedule`.
 
-Linux and macOS: `python3 af.py init` prints daily and weekly crontab lines. Add them with `crontab -e`. The `af` launcher they call is already executable in git.
+## Linux and macOS
+
+The steps above apply, with these differences:
+
+- Run the tool with `python3 af.py`. `doctor` prints fixes for your system: `apt-get` on Linux (Debian and Ubuntu), `brew` on macOS.
+- claudex runs natively: see [Installing claudex on Linux or macOS](#installing-claudex-on-linux-or-macos).
+- `init` doesn't install a schedule. It prints two crontab lines, a daily capture and the weekly run. Add them with `crontab -e`. The `af` launcher they call is already executable in git. `--install-schedule` is accepted and only reminds you to do this.
+- cron skips runs while the machine is off or asleep. Capture is incremental, so the next run picks up what was missed.
+- macOS (not tested yet): keep the tool and data repo folders out of `Documents`, `Desktop` and `Downloads`, or give `/usr/sbin/cron` Full Disk Access in System Settings > Privacy & Security. Otherwise macOS blocks cron from reading them.
+- To pause, comment out the lines in `crontab -e`. To remove, delete them.
 
 ## Installing claudex in WSL
 
@@ -102,6 +111,25 @@ claudex publishes Linux and macOS builds only, so on Windows it runs inside WSL.
    ```powershell
    wsl.exe -e bash -lc "claudex index && claudex providers"
    ```
+
+## Installing claudex on Linux or macOS
+
+The binary is in the `claudex-cli` crate. It needs Rust: on macOS `brew install rust`; on Linux, build tools first (Debian and Ubuntu shown):
+
+```bash
+sudo apt-get install -y build-essential pkg-config libssl-dev git curl ca-certificates
+curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal && . ~/.cargo/env
+```
+
+Then, on both:
+
+```bash
+cargo install --git https://github.com/utensils/claudex claudex-cli
+claudex --version
+claudex index && claudex providers
+```
+
+Each agent you use should show a non-zero file count. If one shows none, add its session folder to `~/.claudex/config.json` in the format shown in [Installing claudex in WSL](#installing-claudex-in-wsl), step 3, with your own home paths (for example `/home/<you>/.claude/projects` or `/Users/<you>/.claude/projects`).
 
 ## What a run does
 

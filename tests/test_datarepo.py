@@ -4,6 +4,7 @@ import contextlib
 import io
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -146,7 +147,7 @@ class DataRepoTests(unittest.TestCase):
 		self.assertEqual(result["data"]["data"], str(self.data.resolve()))
 		self.assertTrue((self.data / "machines" / machine).is_dir())
 		self.assertFalse((paths.repo_root() / "machines").exists())
-		self.assertIn({"check": "data repo", "status": "pass", "detail": f"data in {self.data.resolve()}", "fix": "python af.py init --data <folder>"}, result["checks"])
+		self.assertIn({"check": "data repo", "status": "pass", "detail": f"data in {self.data.resolve()}", "fix": paths.af("init --data <folder>")}, result["checks"])
 		self.assertEqual(result["setup"]["salt"], "created")
 		self.assertEqual([check["status"] for check in result["checks"] if check["check"] == "salt"], ["pass"])
 
@@ -155,6 +156,14 @@ class DataRepoTests(unittest.TestCase):
 			af.main(["init", "--data", str(self.data)])
 
 		self.assertIn("Next:\n- Create a private remote: gh repo create agent-guidance --private", plain.getvalue())
+
+		# On Linux and macOS, --install-schedule used to stop init with an error before the crontab lines were shown.
+		with patch.object(config, "load", side_effect=settings), patch.object(paths, "platform", return_value="linux"), patch.object(af.schedule, "install", side_effect=RuntimeError("Add the printed crontab lines manually on POSIX")) as install, contextlib.redirect_stdout(io.StringIO()) as cron:
+			af.main(["init", "--data", str(self.data), "--install-schedule"])
+
+		install.assert_not_called()
+		self.assertIn("Crontab lines:", cron.getvalue())
+		self.assertIn("- Add the two crontab lines above with: crontab -e", cron.getvalue())
 
 		with patch.object(config, "load", side_effect=settings), contextlib.redirect_stdout(io.StringIO()):
 			af.main(["status"])
@@ -195,6 +204,38 @@ class PublishedTextTests(unittest.TestCase):
 
 			text = path.read_bytes().decode("utf-8")
 			broken += [f"{name}:{line}" for line, row in enumerate(text.splitlines(), 1) if any(ord(char) < 32 and ord(char) not in allowed for char in row)]
+
+		self.assertEqual(broken, [])
+
+
+	def test_doc_links_and_anchors_resolve(self):
+		# The docs index and README link deep into setup.md; a renamed heading must fail here, not on the site.
+		def anchors(path):
+			found = set()
+
+			for line in path.read_text(encoding="utf-8").splitlines():
+				if line.startswith("#"):
+					found.add(re.sub(r"[^\w\- ]", "", line.lstrip("#").strip().lower()).replace(" ", "-"))
+
+			return found
+
+		listed = subprocess.run(["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard", "*.md"], cwd=SOURCE, capture_output=True, check=True).stdout.decode("utf-8").split("\0")
+		broken = []
+
+		for name in filter(None, listed):
+			page = SOURCE / name
+
+			for target in re.findall(r"\]\(([^)\s]+)\)", page.read_text(encoding="utf-8")):
+				if target.startswith(("http://", "https://", "mailto:")):
+					continue
+
+				path, _, fragment = target.partition("#")
+				destination = (page.parent / path).resolve() if path else page
+
+				if not destination.exists():
+					broken.append(f"{name}: {target}")
+				elif fragment and destination.suffix == ".md" and fragment not in anchors(destination):
+					broken.append(f"{name}: {target} (no such heading)")
 
 		self.assertEqual(broken, [])
 

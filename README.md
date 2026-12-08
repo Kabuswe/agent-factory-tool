@@ -38,10 +38,22 @@ agent-factory closes that loop:
 - Python 3.11 or later, standard library only
 - git and GitHub CLI, signed in: `gh auth status`
 - Claude Code, signed in: `claude --version`
-- [claudex](https://github.com/utensils/claudex) 0.15+. It has no Windows build, so on Windows it runs inside WSL: [install steps](docs/setup.md#installing-claudex-in-wsl)
+- [claudex](https://github.com/utensils/claudex) 0.15+. It has no Windows build, so on Windows it runs inside WSL: [Windows steps](docs/setup.md#installing-claudex-in-wsl), [Linux and macOS steps](docs/setup.md#installing-claudex-on-linux-or-macos)
 - Optional: Codex, for checking drafts. Falls back to Claude.
 
-## Set up
+## By operating system
+
+| | Windows | Linux | macOS |
+|---|---|---|---|
+| Run the tool with | `py -3.11 af.py` | `python3 af.py` | `python3 af.py` |
+| claudex runs | inside WSL; `init` points it at your session folders | natively | natively |
+| Schedule | `init --install-schedule` creates the tasks | `init` prints two crontab lines; you add them | same as Linux |
+| Missed runs (machine off or asleep) | caught up at next start | skipped; the next run captures what was missed | same as Linux |
+| Tested | yes, daily use | yes, Ubuntu 24.04 | not yet: [tell us](https://github.com/Kabuswe/agent-factory-tool/issues/new/choose) what breaks |
+
+## Set up on Windows
+
+Install claudex in WSL first: [steps](docs/setup.md#installing-claudex-in-wsl).
 
 ```powershell
 gh repo clone Kabuswe/agent-factory-tool "$HOME\Projects\agent-factory"
@@ -55,22 +67,45 @@ cd "$HOME\Projects\agent-factory"
 py -3.11 af.py init --data "$HOME\Projects\agent-guidance" --install-schedule
 ```
 
-`init` does the setup for you:
-
-- creates your private data repo at the folder you name, and remembers it;
-- creates your private salt (project paths reach git only as salted hashes);
-- on Windows, points claudex in WSL at your session folders;
-- schedules a daily capture and a weekly run, then runs a health check. Fix any line that fails: each one prints its fix.
-
-Then give the data repo a private remote:
-
 ```powershell
 gh repo create agent-guidance --private --source "$HOME\Projects\agent-guidance" --push
 ```
 
+## Set up on Linux
+
+Install git, the GitHub CLI and Python 3.11+ from your package manager, then claudex: [steps](docs/setup.md#installing-claudex-on-linux-or-macos).
+
+```bash
+gh repo clone Kabuswe/agent-factory-tool ~/Projects/agent-factory
+cd ~/Projects/agent-factory
+python3 af.py init --data ~/Projects/agent-guidance
+gh repo create agent-guidance --private --source ~/Projects/agent-guidance --push
+crontab -e    # paste the two lines init printed under "Crontab lines"
+```
+
+## Set up on macOS
+
+Not tested yet. The steps match Linux, with these differences:
+
+```bash
+brew install git gh python@3.12 rust
+```
+
+- Install claudex with cargo: [steps](docs/setup.md#installing-claudex-on-linux-or-macos).
+- Keep both folders out of `Documents`, `Desktop` and `Downloads`. macOS blocks cron from reading them unless you give `/usr/sbin/cron` Full Disk Access (System Settings > Privacy & Security).
+- cron doesn't run while the Mac sleeps. The next run captures what it missed.
+
+## What `init` does
+
+- Creates your private data repo at the folder you name, and remembers it. Never overwrites existing files.
+- Creates your private salt. Project paths reach git only as salted hashes.
+- On Windows, points claudex in WSL at your session folders.
+- Schedules the daily capture and weekly run (Windows), or prints the crontab lines (Linux, macOS).
+- Runs a health check. Fix any line that fails: each prints the fix for your system. Then follow the "Next" lines.
+
 **Second machine:** first copy `~/.agent-factory/config.toml` from the first machine over a private channel (USB, password manager), clone the data repo, then run the same `init` with its folder. `init` refuses to make a new salt once another machine has one, so hashes always match.
 
-On Linux and macOS, use `python3 af.py`. Every command accepts `--json`.
+Every command accepts `--json`. The commands below use the Windows form; on Linux and macOS, write `python3` instead of `py -3.11`.
 
 ## Use it
 
@@ -105,6 +140,7 @@ The PR also shows **Guidance in use**: work days each skill loaded, and whether 
 
 ## More
 
+- [All docs](docs/README.md)
 - [Setup, recovery and configuration](docs/setup.md)
 - [How it works](docs/spec.md)
 - [Security and privacy](SECURITY.md)
@@ -112,4 +148,4 @@ The PR also shows **Guidance in use**: work days each skill loaded, and whether 
 
 ## Something not working the way you want?
 
-[Open an issue](https://github.com/Kabuswe/agent-factory-tool/issues/new/choose). Say what you expected and what happened. For setup problems, paste the output of `py -3.11 af.py doctor --json`. Requests are welcome too.
+[Open an issue](https://github.com/Kabuswe/agent-factory-tool/issues/new/choose). Say what you expected and what happened. For setup problems, paste the output of `py -3.11 af.py doctor --json` (`python3 af.py doctor --json` on Linux and macOS), with your user name removed from paths. Requests are welcome too.

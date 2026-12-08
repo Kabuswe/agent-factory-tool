@@ -7,7 +7,7 @@ from pathlib import Path
 from . import paths, setup
 
 TEMPLATE = Path(__file__).resolve().parent.parent / "templates" / "data-repo"
-SETUP_HINT = "No data repo set up. Run: python af.py init --data <folder>"
+SETUP_HINT = "No data repo set up. Run: " + paths.af("init --data <folder>")
 
 
 
