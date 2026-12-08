@@ -45,7 +45,7 @@ agent-factory closes that loop:
 
 | | Windows | Linux | macOS |
 |---|---|---|---|
-| Run the tool with | `py -3.11 af.py` | `python3 af.py` | `python3 af.py` |
+| Run the tool with | `python af.py` | `python3 af.py` | `python3 af.py` |
 | claudex runs | inside WSL; `init` points it at your session folders | natively | natively |
 | Schedule | `init --install-schedule` creates the tasks | `init` prints two crontab lines; you add them | same as Linux |
 | Missed runs (machine off or asleep) | caught up at next start | skipped; the next run captures what was missed | same as Linux |
@@ -53,7 +53,7 @@ agent-factory closes that loop:
 
 ## Set up on Windows
 
-Install claudex in WSL first: [steps](docs/setup.md#installing-claudex-in-wsl).
+Install claudex in WSL first: [steps](docs/setup.md#installing-claudex-in-wsl). Check `python --version` shows 3.11 or later; if it doesn't, use `py -3.11` in place of `python`.
 
 ```powershell
 gh repo clone Kabuswe/agent-factory-tool "$HOME\Projects\agent-factory"
@@ -64,7 +64,7 @@ cd "$HOME\Projects\agent-factory"
 ```
 
 ```powershell
-py -3.11 af.py init --data "$HOME\Projects\agent-guidance" --install-schedule
+python af.py init --data "$HOME\Projects\agent-guidance" --install-schedule
 ```
 
 ```powershell
@@ -105,21 +105,21 @@ brew install git gh python@3.12 rust
 
 **Second machine:** first copy `~/.agent-factory/config.toml` from the first machine over a private channel (USB, password manager), clone the data repo, then run the same `init` with its folder. `init` refuses to make a new salt once another machine has one, so hashes always match.
 
-Every command accepts `--json`. The commands below use the Windows form; on Linux and macOS, write `python3` instead of `py -3.11`.
+Every command accepts `--json`. The commands below use the Windows form; on Linux and macOS, write `python3` instead of `python`.
 
 ## Use it
 
 | When | Command | What it does |
 |---|---|---|
-| Daily, automatic | `py -3.11 af.py run` | Captures new sessions |
-| Weekly, automatic | `py -3.11 af.py weekly` | Drafts rules and opens the approval PR. Run again to resume after a plan limit |
-| Before the first weekly run | `py -3.11 af.py triage --estimate` | Estimates the cost of a large history, without model calls |
-| After you merge the PR | `py -3.11 af.py sync --apply` | Writes the new rules and skills into your agents, with a backup |
-| Undo the last apply | `py -3.11 af.py sync --rollback` | Restores the previous release and pins it |
-| Unpin | `py -3.11 af.py sync --resume` | Goes back to the latest release |
-| Is it working? | `py -3.11 af.py usage` | Which skills loaded and which rules cut their target problems |
-| Anything wrong | `py -3.11 af.py doctor` | Checks setup and prints fixes |
-| Where things stand | `py -3.11 af.py status` | Updates `STATUS.md` in the data repo |
+| Daily, automatic | `python af.py run` | Captures new sessions |
+| Weekly, automatic | `python af.py weekly` | Drafts rules and opens the approval PR. Run again to resume after a plan limit |
+| Before the first weekly run | `python af.py triage --estimate` | Estimates the cost of a large history, without model calls |
+| After you merge the PR | `python af.py sync --apply` | Writes the new rules and skills into your agents, with a backup |
+| Undo the last apply | `python af.py sync --rollback` | Restores the previous release and pins it |
+| Unpin | `python af.py sync --resume` | Goes back to the latest release |
+| Is it working? | `python af.py usage` | Which skills loaded and which rules cut their target problems |
+| Anything wrong | `python af.py doctor` | Checks setup and prints fixes |
+| Where things stand | `python af.py status` | Updates `STATUS.md` in the data repo |
 
 ## Review the approval PR
 
@@ -148,4 +148,4 @@ The PR also shows **Guidance in use**: work days each skill loaded, and whether 
 
 ## Something not working the way you want?
 
-[Open an issue](https://github.com/Kabuswe/agent-factory-tool/issues/new/choose). Say what you expected and what happened. For setup problems, paste the output of `py -3.11 af.py doctor --json` (`python3 af.py doctor --json` on Linux and macOS), with your user name removed from paths. Requests are welcome too.
+[Open an issue](https://github.com/Kabuswe/agent-factory-tool/issues/new/choose). Say what you expected and what happened. For setup problems, paste the output of `python af.py doctor --json` (`python3 af.py doctor --json` on Linux and macOS), with your user name removed from paths. Requests are welcome too.

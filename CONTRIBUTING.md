@@ -3,7 +3,7 @@
 ## Run the tests
 
 ```powershell
-py -3.11 -m unittest discover -s tests
+python -m unittest discover -s tests
 ```
 
 On Linux or macOS, use `python3`. The full suite takes about 2 minutes on Linux and about 14 minutes on Windows, where starting git and Python processes is slower. CI runs it on Linux. Tests never call a model or GitHub: they use the fakes in `tests/`.

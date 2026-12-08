@@ -24,6 +24,18 @@ def install_hint(name):
 
 
 
+def windows_task(name) -> str:
+	"""present, absent, or other: a task of that name that runs a different checkout."""
+
+	ok, output = command(["schtasks", "/Query", "/TN", name, "/XML"])
+
+	if not ok:
+		return "absent"
+
+	return "present" if str(paths.repo_root() / "af.ps1").lower() in output.replace("\0", "").lower() else "other"
+
+
+
 def command(args, timeout=20, cwd=None):
 	try:
 
@@ -160,12 +172,12 @@ def check(config, root=None):
 
 	if os.name == "nt":
 
-		ok, _ = command(["schtasks", "/Query", "/TN", "agent-factory-run"])
-		weekly_ok, _ = command(["schtasks", "/Query", "/TN", "agent-factory-weekly"])
+		details = {"present": "scheduled task present", "absent": "scheduled task absent", "other": "scheduled task runs another checkout"}
+		daily, weekly = windows_task("agent-factory-run"), windows_task("agent-factory-weekly")
 
-		add("schedule", "pass" if ok else "fail", "scheduled task present" if ok else "scheduled task absent", paths.af("init --install-schedule"))
+		add("schedule", "pass" if daily == "present" else "fail", details[daily], paths.af("init --install-schedule"))
 
-		add("weekly task", "pass" if weekly_ok else "warn", "scheduled task present" if weekly_ok else "scheduled task absent", paths.af("init --install-schedule"))
+		add("weekly task", "pass" if weekly == "present" else "warn", details[weekly], paths.af("init --install-schedule"))
 	else:
 
 		ok, output = command(["crontab", "-l"])

@@ -133,6 +133,16 @@ class SetupTests(unittest.TestCase):
 
 
 class PlatformHintTests(unittest.TestCase):
+	def test_windows_task_must_run_this_checkout(self):
+		# A task left by another checkout of the tool once passed as "present".
+		mine = str(paths.repo_root() / "af.ps1")
+		sibling = str(paths.repo_root()) + "-old" + mine[len(str(paths.repo_root())):]
+
+		for output, expected in (((True, f'<Arguments>-File "{mine}" run</Arguments>'), "present"), ((True, f'<Arguments>-File "{sibling}" run</Arguments>'), "other"), ((False, ""), "absent")):
+			with self.subTest(expected), patch.object(doctor, "command", return_value=output):
+				self.assertEqual(doctor.windows_task("agent-factory-run"), expected)
+
+
 	def test_platform_names_this_machine(self):
 		expected = "windows" if os.name == "nt" else ("macos" if sys.platform == "darwin" else "linux")
 

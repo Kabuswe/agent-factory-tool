@@ -13,7 +13,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import af
-from agent_factory import config, datarepo, paths, release
+from agent_factory import config, datarepo, paths, reconcile, release
 
 SOURCE = Path(__file__).resolve().parent.parent
 
@@ -87,6 +87,10 @@ class DataRepoTests(unittest.TestCase):
 		self.assertRegex(workflow, r'repository: "[^"{}]+/[^"{}]+"')
 		self.assertRegex(workflow, r'ref: "[^"{}]+"')
 		self.assertTrue(release.verify(self.data / "guidance")[0])
+
+		# sync lints against registry/items; a new repo without it was blocked on its first run.
+		self.assertIn("registry/items/.gitkeep", result["created"])
+		self.assertEqual(reconcile._lint_source(self.data / "guidance", self.data / "registry" / "items", config.load()), [])
 
 
 
@@ -162,6 +166,13 @@ class DataRepoTests(unittest.TestCase):
 			af.main(["init", "--data", str(self.data), "--install-schedule"])
 
 		install.assert_not_called()
+
+		# On Windows the text output names the next command instead of a long base64 task definition.
+		with patch.object(config, "load", side_effect=settings), patch.object(paths, "platform", return_value="windows"), contextlib.redirect_stdout(io.StringIO()) as windows:
+			af.main(["init", "--data", str(self.data)])
+
+		self.assertNotIn("Register-ScheduledTask", windows.getvalue())
+		self.assertIn("- Create the daily and weekly tasks: python af.py init --install-schedule", windows.getvalue())
 		self.assertIn("Crontab lines:", cron.getvalue())
 		self.assertIn("- Add the two crontab lines above with: crontab -e", cron.getvalue())
 

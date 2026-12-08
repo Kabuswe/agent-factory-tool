@@ -127,9 +127,14 @@ def main(argv=None):
 				command = schedule.preview(settings, paths.repo_root())
 				result = {"checks": checks, "schedule_command": command, "data": created, "setup": first_run}
 
-				text += ("\nSchedule command (explicit installation only):\n" if paths.platform() == "windows" else "\nCrontab lines:\n") + command
+				if paths.platform() != "windows":
+					text += "\nCrontab lines:\n" + command
+				elif not args.install_schedule:
+					# The full Register-ScheduledTask command is long; --json still carries it.
+					first_run["schedule"] = "Create the daily and weekly tasks: " + paths.af("init --install-schedule")
 
-				steps = [note for note in ((created or {}).get("next"), first_run.get("detail"), first_run.get("schedule")) if note]
+				data_steps = ((created or {}).get("next") or "").split(" Then: ")
+				steps = [note for note in (*data_steps, first_run.get("detail"), first_run.get("schedule")) if note]
 
 				if steps:
 					text += "\n\nNext:\n" + "\n".join(f"- {step}" for step in steps)
