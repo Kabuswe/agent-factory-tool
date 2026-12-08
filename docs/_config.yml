@@ -8,9 +8,38 @@ description: >-
 url: https://kabuswe.github.io
 baseurl: /agent-factory-tool
 repository: Kabuswe/agent-factory-tool
-theme: jekyll-theme-minimal
+
+# Just the Docs, pinned to a release. Pages loads it with jekyll-remote-theme.
+remote_theme: just-the-docs/just-the-docs@v0.12.0
+color_scheme: light
+search_enabled: true
+heading_anchors: true
+back_to_top: true
+back_to_top_text: Back to top
+aux_links:
+  GitHub: https://github.com/Kabuswe/agent-factory-tool
+  Open an issue: https://github.com/Kabuswe/agent-factory-tool/issues/new/choose
+gh_edit_link: true
+gh_edit_link_text: Edit this page on GitHub
+gh_edit_repository: https://github.com/Kabuswe/agent-factory-tool
+gh_edit_branch: main
+gh_edit_source: docs
+gh_edit_view_mode: tree
+footer_content: agent-factory is MIT licensed.
+
+# Titles and order live here, not in front matter, so the files read cleanly on GitHub.
+defaults:
+  - scope: {path: README.md}
+    values: {title: Home, nav_order: 1, permalink: /}
+  - scope: {path: setup.md}
+    values: {title: Setup and operations, nav_order: 2}
+  - scope: {path: spec.md}
+    values: {title: Design notes, nav_order: 3}
+
 # GitHub Pages turns most of these on by default; listing them makes local builds match.
 plugins:
+  - jekyll-remote-theme
+  - jekyll-include-cache
   - jekyll-optional-front-matter
   - jekyll-default-layout
   - jekyll-titles-from-headings
