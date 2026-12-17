@@ -39,7 +39,13 @@ def build(payload, config):
 	truncated = False
 	lines = []
 
-	for item in messages(payload):
+	turns = messages(payload)
+	# Antigravity also logs background work without a user request. It cannot
+	# establish whether the user's goal was satisfied.
+	if isinstance(payload, dict) and payload.get("provider") == "gemini" and not any(item["role"] == "user" for item in turns):
+		return "", False
+
+	for item in turns:
 
 		text = item["text"].strip()
 

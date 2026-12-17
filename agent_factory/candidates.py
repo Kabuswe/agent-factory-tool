@@ -250,6 +250,9 @@ def _draft(config, root, tag_id, counts, entries, metrics):
 		call = claude.call(config, prompt, schema, json.dumps(payload, ensure_ascii=False), model=settings["draft_model"], effort=settings["draft_effort"])
 
 		_add_claude_metrics(metrics, call)
+		metrics["model"] = call.get("model", metrics["model"])
+		if "codex_tokens" in call:
+			metrics["codex_tokens"] += call["codex_tokens"]
 
 		output = call["output"]
 		error = _draft_error(output, evidence["projects"], sources)
@@ -347,9 +350,18 @@ def _check(config, root, candidate, tag_id, evidence, entries, metrics, codex_st
 	codex_state = {"limited": False} if codex_state is None else codex_state
 	prompt, schema = _model_files(root, "check")
 	payload = json.dumps({"candidate": candidate, "sessions": sessions}, ensure_ascii=False)
-	use_claude = codex_state["limited"] or codex.find_exe(config) is None
+	use_claude = False
+	if "models" in config:
+		from . import providers
 
-	if not use_claude:
+		call = providers.request(config, prompt, schema, payload, verification=True)
+		model = call["model"]
+		metrics["codex_tokens"] += call.get("codex_tokens", 0)
+		_add_claude_metrics(metrics, call)
+	else:
+		use_claude = codex_state["limited"] or codex.find_exe(config) is None
+
+	if "models" not in config and not use_claude:
 
 		model = settings["codex_model"]
 		cwd = paths.home() / "check-cwd"
@@ -502,6 +514,9 @@ def extract(config, root, *, lock=True) -> dict:
 			return metrics
 
 		result = stage.run_items(config, root, "draft", due, work, lambda tag_id: tag_id, resume=False, lock=False)
+
+		if result["failed"]:
+			summary["failed"] = result["failed"]
 
 		summary["stopped"] = result["stopped"]
 

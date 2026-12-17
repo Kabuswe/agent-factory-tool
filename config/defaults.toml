@@ -29,6 +29,23 @@ daily_time = "09:00"
 at_logon = true
 ac_power_only = true
 
+# Save preferences with af.py models configure in your local config.
+# [models]
+# primary = "codex"
+# model = "gpt-6.2-sol"
+# fallback = "none"
+# fallback_model = ""
+# extra_routes = []  # Further fallbacks after the first, in harness=model format.
+
+# Optional OpenRouter evaluation. Run python setup_raven.py to verify access.
+# [openrouter]
+# model = "langchain/raven-1:free"
+# timeout_s = 45
+
+[skill_traces]
+# Per raw export for local trace scanning. The triage byte cap also applies.
+max_raw_mib = 16
+
 [triage]
 # Headless `claude -p` runner; an empty command means ["claude"].
 command = []
@@ -48,15 +65,26 @@ codex = 35
 copilot = 3
 "copilot-vscode" = 42
 gemini = 20
+# Give explicit imports unused slots without changing existing sample weights.
+opencode = 0
+grok = 0
+hermes = 0
 
 [antigravity]
 enabled = true
 brain_dir = "~/.gemini/antigravity/brain"
 
 [extract]
+# Legacy only, ignored when [models] is set. Allow full triage and weekly calls to use Codex
+# when Claude is unavailable. Sample cost measurements remain Claude-only.
+codex_fallback = false
 # Inventory source overrides for tests.
 inventory_roots = {}
 codex_command = []
+gemini_command = []
+opencode_command = []
+grok_command = []
+hermes_command = []
 # An empty command uses gh from PATH.
 gh_command = []
 codex_model = "gpt-6.2-sol"
@@ -89,6 +117,9 @@ skills_max = 8
 skill_max_lines = 120
 
 [render]
+# Optional additional destinations. See docs/model-routes.md before enabling.
+# opencode_md = "~/.config/opencode/AGENTS.md"
+# opencode_skills = "~/.config/opencode/skills"
 # Approved guidance is written between markers; skills go to af-<name> folders.
 claude_md = "~/.claude/CLAUDE.md"
 codex_md = "~/.codex/AGENTS.md"

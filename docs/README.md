@@ -1,33 +1,49 @@
-# agent-factory docs
+# agent-factory documentation
 
-**Stop telling your coding agents the same thing twice.** agent-factory reads your past Claude Code, Codex, GitHub Copilot and Gemini CLI sessions, finds the corrections you keep repeating, and turns them into short rules and skills for `CLAUDE.md`, `AGENTS.md`, `GEMINI.md` and agent skills. You approve every change in a pull request.
+Use agent-factory to turn recurring corrections into guidance you can reuse across your coding agents. It’s designed for one person working on one or more machines.
 
-![Your sessions are captured daily, rules are drafted weekly, you approve the PR, and sync --apply writes them into your agents.](assets/diagrams/weekly-loop.svg)
+## Set up
 
-Code: [Kabuswe/agent-factory-tool](https://github.com/Kabuswe/agent-factory-tool)
+1. Follow the [Windows](setup.md#first-machine) or [Linux and macOS](setup.md#linux-and-macos) guide. You’ll need Python 3.11+, Git, the GitHub CLI, [claudex](https://github.com/utensils/claudex) and a signed-in model CLI.
+2. Choose a model and optional fallbacks using the Python prompts or the [interactive terminal wizard](setup.md#interactive-terminal-setup). Claude is optional.
+3. [Check the first capture](setup.md#checking-a-machine). To share approved guidance, [add another machine](setup.md#adding-another-machine) using the same private data repository.
 
-## Start here
+## Review and apply suggestions
 
-1. [Overview and quick start](https://github.com/Kabuswe/agent-factory-tool#readme): what it does and doesn't do, and setup commands for each system.
-2. Install claudex: [Windows (in WSL)](setup.md#installing-claudex-in-wsl) or [Linux and macOS](setup.md#installing-claudex-on-linux-or-macos).
-3. Run `init`, then check with `doctor`: [First machine](setup.md#first-machine).
+Daily capture indexes changed sessions without calling a model. The weekly run combines evidence across machines and proposes changes when it finds enough support.
 
-## Pages
+Open the pull request in your **private data repository** and start with `guidance/README.md`. Edit the wording, remove suggestions you want to reject, then merge to approve the rest. Close without merging to skip this review. [How approvals work](setup.md#guidance-and-the-approval-pr)
 
-| Page | Read it when |
+After merging, run the following commands from the tool folder on each machine. Use `python3` on Linux and macOS.
+
+```sh
+python af.py sync
+python af.py sync --apply
+```
+
+The first command previews changes under the default settings. The second applies them with a backup. [See which files change](setup.md#rendering-into-your-agents).
+
+## Common commands
+
+| I want to… | Run |
 |---|---|
-| [Setup and operations](setup.md) | Setting up, adding a machine, or something fails |
-| [Linux and macOS](setup.md#linux-and-macos) | You're not on Windows: what differs |
-| [Checking a machine](setup.md#checking-a-machine) | You want to know if it's working |
-| [Recovery](setup.md#recovery) | A run failed or a PR went wrong |
-| [Weekly extract and approvals](setup.md#weekly-extract-and-approvals) | You want to know what the weekly run and approval PR do |
-| [Configuration](setup.md#configuration) | You want to change limits, schedules or paths |
-| [Pause or remove](setup.md#pause-or-remove) | You want to stop it |
-| [Known limitations](setup.md#known-limitations) | Something looks odd and may be expected |
-| [Design notes](spec.md) | You want the original design. Draft; parts are out of date |
-| [Security and privacy](https://github.com/Kabuswe/agent-factory-tool/blob/main/SECURITY.md) | You want to know what data goes where |
-| [Contributing](https://github.com/Kabuswe/agent-factory-tool/blob/main/CONTRIBUTING.md) | You want to change the code |
+| Check setup and model access | `python af.py doctor` |
+| Capture new sessions now | `python af.py run` |
+| Estimate the first review workload without model calls | `python af.py triage --estimate` |
+| Start or resume the weekly review | `python af.py weekly` |
+| Refresh the private repository’s `STATUS.md` | `python af.py status` |
+| See skill usage and trends in recurring problems | `python af.py usage` |
+| Check which session files fit the trace limit | `python af.py skill-traces --report` |
+| Restore and pin the previous saved release | `python af.py sync --rollback` |
+| Clear the pin so sync can follow new releases | `python af.py sync --resume` |
+
+## Guides
+
+- **Models and sessions** · [Model choice and fallback order](model-routes.md) · [Import a session](model-routes.md#import-one-exported-session) · [Trace size limits](setup.md#choose-a-trace-size-limit)
+- **Optional Raven-1 analysis** · [Connect OpenRouter](setup.md#connect-raven-1-through-openrouter) · [Review failed calls and retries](setup.md#review-individual-failures-and-retries) · [Test guidance against counterexamples](setup.md#challenge-guidance-before-adoption)
+- **Maintenance** · [Configuration](setup.md#configuration) · [Recovery](setup.md#recovery) · [Pause or remove](setup.md#pause-or-remove) · [Known limitations](setup.md#known-limitations)
+- **Project** · [Source code](https://github.com/Kabuswe/agent-factory-tool) · [Design notes (draft)](spec.md) · [Privacy and security](https://github.com/Kabuswe/agent-factory-tool/blob/main/SECURITY.md) · [Contributing](https://github.com/Kabuswe/agent-factory-tool/blob/main/CONTRIBUTING.md)
 
 ## Help
 
-Something not working the way you want? [Open an issue](https://github.com/Kabuswe/agent-factory-tool/issues/new/choose). Say what you expected and what happened.
+[Open an issue](https://github.com/Kabuswe/agent-factory-tool/issues/new/choose) with what you expected and what happened. For setup problems, include the relevant lines from `python af.py doctor --json` after removing personal paths, identifiers and secrets. Report security concerns [privately](https://github.com/Kabuswe/agent-factory-tool/blob/main/SECURITY.md#report-a-problem).

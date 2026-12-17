@@ -8,7 +8,7 @@ import subprocess
 import sys
 from datetime import datetime, timezone
 
-from . import claudex, codex, paths, runstate, setup, status, tags
+from . import claudex, paths, providers, runstate, setup, status, tags
 
 # Install and clean-up commands per paths.platform(). Linux assumes Debian or Ubuntu.
 INSTALL = {
@@ -136,19 +136,11 @@ def check(config, root=None):
 
 	add("providers", providers_status, providers_detail, "claudex providers  (then add missing roots to ~/.claudex/config.json)")
 
-	codex_exe = codex.find_exe(config)
-	configured = config.get("extract", {}).get("codex_command", [])
-	codex_args = [codex_exe, *configured[1:]] if codex_exe else []
-	claude_args = [shutil.which("claude") or "claude"]
+	checks.extend(providers.health(config, command))
+	if "openrouter" in config:
+		from . import raven
 
-	for name, args, fix in (("codex", codex_args, "npm install -g @openai/codex"), ("claude", claude_args, "npm install -g @anthropic-ai/claude-code")):
-
-		ok, _ = command(args + ["--version"]) if args else (False, "")
-
-		# Codex is optional: without it, candidate checks run on Claude.
-		missing = ("warn", "not installed; drafts are checked with Claude") if name == "codex" else ("fail", "executable unavailable")
-
-		add(name, *(("pass", "executable responds") if ok else missing), fix)
+		checks.append(raven.health(config))
 
 	try:
 		tags.load(root)
@@ -204,11 +196,11 @@ def check(config, root=None):
 
 		add(f"{stage} freshness", "pass" if fresh else "warn", f"success within {hours} h" if fresh else f"no success within {hours} h", paths.af("run") if stage == "export" else f'git push {config["persist"]["remote"]}')
 
-	if state.get("last_success", {}).get("weekly") or (directory and (directory / "tag-counts.json").exists()):
+	if state.get("weekly_error") or state.get("last_success", {}).get("weekly") or (directory and (directory / "tag-counts.json").exists()):
 
-		stale = status.weekly_stale(state)
+		stale = bool(state.get("weekly_error")) or status.weekly_stale(state)
 
-		add("weekly stale", "warn" if stale else "pass", "no weekly success within 8 days" if stale else "weekly succeeded within 8 days", paths.af("weekly"))
+		add("weekly stale", "warn" if stale else "pass", state.get("weekly_error") or ("no weekly success within 8 days" if stale else "weekly succeeded within 8 days"), paths.af("weekly"))
 
 	approval_error = bool(state.get("approval_error"))
 

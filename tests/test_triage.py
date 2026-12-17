@@ -443,6 +443,85 @@ class BaselineBase(TriageBase):
 
 
 class BaselineTests(BaselineBase):
+	def enable_fallback(self):
+		self.config["extract"].update(codex_fallback=True, codex_command=[sys.executable, str(SOURCE / "tests" / "fake_codex.py")])
+		response = {"goal": "fix", "outcome": "achieved", "session_type": "bugfix", "summary": "fixed", "user_corrections": 0, "helped": [], "friction": []}
+		(self.fixture / "codex_outputs.jsonl").write_text((json.dumps(response) + "\n") * 6, encoding="utf-8")
+
+
+
+	def test_selected_model_handles_sample_and_full_without_claude(self):
+		self.enable_fallback()
+		self.config["models"] = dict(primary="codex", model="selected", fallback="none")
+		self.assertEqual(triage.baseline(self.config, self.root, 2)["done"], 2)
+		self.assertEqual(triage.baseline(self.config, self.root, everything=True)["done"], 4)
+		self.assertEqual(self.calls(), [])
+		self.assertEqual({(r["evaluator"], r["model"]) for r in self.rows()}, {("codex", "selected")})
+		report = baseline.report(self.config, self.root)
+		self.assertEqual(report["sessions"], 6)
+		self.assertIsNone(report["cost_usd"])
+		self.assertIsNone(baseline.estimate(self.config, self.root)["cost_usd"])
+
+
+	def test_full_failover_once_and_resume_without_duplicate_work(self):
+		self.enable_fallback()
+		(self.fixture / "claude_limit_after").write_text("1")
+		result = triage.baseline(self.config, self.root, everything=True)
+		self.assertEqual((result["done"], result["failed"]), (6, 0))
+		calls = runstate.ledger(self.fixture / "codex_calls.jsonl")
+		self.assertEqual(len(calls), 5)
+		self.assertEqual(sum(c["session"] for c in self.calls()), 2)
+		for flag in ("--ephemeral", "read-only", "--ignore-user-config", "shell_tool", "apps"):
+			self.assertIn(flag, calls[0]["argv"])
+		selected = self.config["extract"]["codex_model"]
+		self.assertEqual([r.get("model") for r in self.rows()], [None] + [selected] * 5)
+		self.assertEqual(self.rows()[-1]["codex_tokens"], 1234)
+		self.assertEqual(runstate.read_json(triage.facet_path(self.rows()[-1]))["model"], selected)
+		self.assertNotIn("TRANSCRIPT-MARKER", (self.local / "model-routing.jsonl").read_text(encoding="utf-8"))
+		self.assertNotIn("_route", self.config)
+		self.assertEqual(len(baseline.ok_rows(self.rows())), 1)
+		self.assertEqual(runstate.read_json(self.directory / "triage-full.json")["model"], "mixed")
+		with patch.object(claude, "probe", side_effect=AssertionError("unexpected probe")):
+			self.assertEqual(triage.baseline(self.config, self.root, everything=True)["skipped_resume"], 6)
+		self.assertEqual(len(runstate.ledger(self.fixture / "codex_calls.jsonl")), 5)
+
+
+
+	def test_full_missing_claude_and_codex_limit_stop_cleanly(self):
+		self.enable_fallback()
+		self.config["triage"]["command"] = [str(self.base / "missing")]
+		(self.fixture / "codex_limit").touch()
+		result = triage.baseline(self.config, self.root, everything=True)
+		self.assertEqual((result["done"], result["stopped"]), (0, "limit"))
+		self.assertFalse(list((self.local / "facets").rglob("*.json")))
+
+
+
+	def test_fallback_does_not_bypass_cap_or_replay_malformed_results(self):
+		self.enable_fallback()
+		self.config["extract"]["monthly_cap_usd"] = 1
+		with patch("agent_factory.triage.spend.month_usd", return_value=2):
+			self.assertEqual(triage.baseline(self.config, self.root, everything=True)["stopped"], "cap")
+		with patch.object(claude, "_call", side_effect=claude.CallFailed("UnparseableStream")):
+			with self.assertRaises(claude.CallFailed):
+				claude.call(claude.routed(self.config), "p", {}, "data", model="opus")
+		self.assertFalse((self.fixture / "codex_calls.jsonl").exists())
+
+
+
+	def test_weekly_route_shares_limit_and_does_not_loop_on_verification(self):
+		self.enable_fallback()
+		cfg = claude.routed(self.config)
+		with patch.object(claude, "_call", side_effect=claude.LimitReached()) as primary:
+			for alias in ("haiku", "opus"):
+				self.assertEqual(claude.call(cfg, "p", {}, "data", model=alias)["model"], cfg["extract"]["codex_model"])
+			self.assertEqual(primary.call_count, 1)
+			with self.assertRaises(claude.LimitReached):
+				claude.call(cfg, "verify", {}, "data", tools="Read")
+		self.assertEqual(len(runstate.ledger(self.fixture / "codex_calls.jsonl")), 2)
+
+
+
 	def test_run_writes_rows_facets_and_meters(self):
 
 		result = triage.baseline(self.config, self.root, 6)

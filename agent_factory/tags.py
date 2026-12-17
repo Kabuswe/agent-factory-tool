@@ -132,7 +132,10 @@ def _model_call(config, root, name, model, payload):
 	call = claude.call(config, prompt, schema, json.dumps(payload, ensure_ascii=False), model=model)
 	metrics = {field: call[field] for field in ("output_tokens", "cost_usd", "duration_ms")}
 
-	metrics.update(model=model, input_tokens=sum(call[field] for field in ("input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens")))
+	if "codex_tokens" in call:
+		metrics["codex_tokens"] = call["codex_tokens"]
+
+	metrics.update(model=call.get("model", model), input_tokens=sum(call[field] for field in ("input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens")))
 
 	return call["output"], metrics
 

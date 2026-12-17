@@ -1903,6 +1903,17 @@ class CandidateTests(ExtractCase):
 
 
 
+	def test_check_uses_configured_model(self):
+		self.config["models"] = dict(primary="codex", model="selected", fallback="none")
+		self.session("s-1", raw=b"{}")
+		count.tally(self.config, self.root)
+		self.queue_check(refs=("s-1#0",))
+		checked = candidates.check(self.config, self.root, self.rule, self.tag["id"])
+		self.assertEqual(checked["model"], "selected")
+		call, = runstate.ledger(self.fixture / "codex_calls.jsonl")
+		self.assertIn("selected", call["argv"])
+
+
 	def test_rule_body_is_full_text_skill_body_is_spec(self):
 		self.session("s-1")
 
@@ -2793,7 +2804,9 @@ class IngestTests(ExtractCase):
 		# The families call spends the cap, so the third candidate waits for the next run.
 		self.queue_families([1, 2])
 
-		self.assertEqual(self.run_ingest()["merged"], 1)
+		result = self.run_ingest()
+		self.assertEqual(result["merged"], 1)
+		self.assertEqual(result["stopped"], "cap")
 		self.assertEqual(self.run_ingest()["skipped"], 2)
 		self.assertEqual(len(runstate.ledger(self.fixture / "claude_calls.jsonl")), 1)
 
@@ -2856,6 +2869,20 @@ class WeeklyTests(ExtractCase):
 		stack.enter_context(patch.object(gitsync, "sync", side_effect=sync))
 
 		return stack
+
+
+
+	def test_weekly_partial_failure_is_visible_and_clears_on_success(self):
+		state = self.directory / "state.json"
+		runstate.atomic_json(state, {"last_success": {"weekly": "previous"}})
+		with self.record_steps(triage={"failed": 1}):
+			result = self.weekly.run(self.config, self.root)
+		self.assertEqual(result["incomplete"], ["triage"])
+		self.assertEqual(runstate.read_json(state)["last_success"]["weekly"], "previous")
+		self.assertIn("weekly_error", runstate.read_json(state))
+		with self.record_steps():
+			self.weekly.run(self.config, self.root)
+		self.assertNotIn("weekly_error", runstate.read_json(state))
 
 
 
@@ -3073,6 +3100,28 @@ weekly.run(json.loads(sys.argv[1]), Path(sys.argv[2]))
 
 				self.assertEqual(len(lines), len(set(lines)), journal.name)
 
+
+
+	def test_weekly_with_only_codex(self):
+		self.prepare_real_weekly()
+		self.config["models"] = dict(primary="codex", model="chosen", fallback="none")
+		self.config["triage"]["command"] = [str(self.base / "missing-claude")]
+		replies = runstate.ledger(self.fixture / "claude_outputs.jsonl")
+		for facet in replies[1:3]:
+			facet.update(summary="Checked", session_type="review")
+		queue = self.fixture / "codex_outputs.jsonl"
+		replies[5:5] = runstate.ledger(queue)
+		queue.write_text("", encoding="utf-8")
+		for reply in replies:
+			runstate.append(queue, reply)
+		result = self.weekly.run(self.config, self.root)
+		self.assertEqual(result["triage"]["done"], 2)
+		self.assertEqual(result["extract"]["supported"], 1)
+		self.assertEqual(result["approvals"]["pr"], 1)
+		calls = runstate.ledger(self.fixture / "codex_calls.jsonl")
+		self.assertEqual(len(calls), len(replies))
+		self.assertTrue(all("chosen" in call["argv"] for call in calls))
+		self.assertFalse((self.fixture / "claude_calls.jsonl").exists())
 
 
 	def test_no_private_text_in_repo_after_weekly(self):

@@ -131,6 +131,7 @@ class UsageTests(unittest.TestCase):
 
 	def test_collect_counts_one_work_day_for_a_handoff(self):
 		settings = config.load()
+		settings["skill_traces"]["max_raw_mib"] = 64
 		skill = trace_events.opaque("skill", "af-" + SKILL)
 		started = day(-1) + "T10:00:00Z"
 
@@ -145,8 +146,9 @@ class UsageTests(unittest.TestCase):
 
 		paths.initialize(self.root)
 
-		with patch.object(usage.skill_traces, "inspect", return_value=rows), patch.object(usage.triage, "latest_entries", return_value=[]):
+		with patch.object(usage.skill_traces, "inspect", return_value=rows) as inspect_rows, patch.object(usage.triage, "latest_entries", return_value=[]):
 			result = usage.collect(settings, self.root, today=TODAY)
+		self.assertEqual(inspect_rows.call_args.args[-1], 64 * 2**20)
 
 		data = runstate.read_json(paths.machine_dir(self.root) / usage.USAGE)
 

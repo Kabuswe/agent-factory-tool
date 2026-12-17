@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import os
 import re
 import stat
 from pathlib import PureWindowsPath
@@ -9,13 +10,31 @@ from pathlib import PureWindowsPath
 from . import digest, paths, runstate, trace_events
 
 SCHEMA_VERSION = 1
-EXTRACTOR_VERSION = "skill-trace-v1"
-MAX_RAW_BYTES = 16 * 2**20
+EXTRACTOR_VERSION = "skill-trace-v4"
+MIB = 2**20
+RUN_BYTES = 256 * MIB
+MAX_RAW_MIB = RUN_BYTES // MIB
 MAX_SIDECAR_BYTES = 2**20
 MAX_ATTEMPTS = 2
 SHA256 = re.compile(r"[0-9a-f]{64}")
 COVERAGES = {"structured", "text_only", "partial", "unsupported", "unknown"}
 FAILURES = {"unreadable", "failed", "integrity_error"}
+
+
+
+def validate_limit(value):
+	if type(value) is not int or not 1 <= value <= MAX_RAW_MIB:
+		raise RuntimeError(f"skill_traces.max_raw_mib must be a whole number from 1 to {MAX_RAW_MIB}.")
+	return value
+
+
+
+def raw_limit(config, override=None):
+	requested = validate_limit(config["skill_traces"]["max_raw_mib"] if override is None else override)
+	ceiling = config["triage"]["max_raw_bytes"]
+	if type(ceiling) is not int or ceiling < 0:
+		raise RuntimeError("triage.max_raw_bytes must be a non-negative integer.")
+	return min(requested * MIB, ceiling)
 
 
 
@@ -131,6 +150,11 @@ def load_cache(path, key):
 			or not isinstance(event.get("component_kind"), str) or event["component_kind"] not in trace_events.KINDS
 			or not isinstance(event.get("component_id"), str) or not SHA256.fullmatch(event["component_id"])
 			or not isinstance(event.get("ref"), dict)
+			or ("signal" in event and (not isinstance(event["signal"], str) or event["signal"] not in trace_events.verification.SIGNALS))
+			or ("phase" in event and event["phase"] not in trace_events.verification.PHASES)
+			or ("postcondition" in event and event["postcondition"] not in ("met", "unmet", "unchecked"))
+			or ("script_status" in event and event["script_status"] != "completed")
+			or ("exit_code" in event and type(event["exit_code"]) is not int)
 		):
 			return None, False
 
@@ -153,14 +177,15 @@ def failure_count(value, key, signature):
 def process(path, raw_hash, cap):
 	try:
 		with path.open("rb") as stream:
-			data = stream.read(cap + 1)
+			# A file exactly filling the run budget must make progress. Check for
+			# growth on the open handle without reading beyond that budget.
+			data = stream.read(cap)
+			if len(data) == cap and os.fstat(stream.fileno()).st_size > cap:
+				return "oversize", len(data), None
 	except OSError:
 		return "unreadable", 0, None
 
 	size = len(data)
-
-	if size > cap:
-		return "oversize", size, None
 
 	if hashlib.sha256(data).hexdigest() != raw_hash:
 		return "integrity_error", size, None

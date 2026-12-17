@@ -16,7 +16,13 @@ QUARANTINE_AFTER = 3
 
 def fingerprint(rows):
 
-	values = [json.dumps([row.get(field) for field in FINGERPRINT_FIELDS], separators=(",", ":")) for row in rows]
+	values = []
+	for row in rows:
+		fields = [row.get(field) for field in FINGERPRINT_FIELDS]
+		# Re-export older Antigravity snapshots once, leaving Claudex fingerprints intact.
+		if "capture_version" in row:
+			fields.append(row["capture_version"])
+		values.append(json.dumps(fields, separators=(",", ":")))
 
 	return hashlib.sha256(json.dumps(sorted(values), separators=(",", ":")).encode()).hexdigest()
 
@@ -96,6 +102,7 @@ def capture(config, root=None, no_commit=False, after_item=None):
 	count = 0
 	versions = 0
 	errors = 0
+	synced = None
 
 	with runstate.Lock(directory, run_id):
 
@@ -262,7 +269,7 @@ def capture(config, root=None, no_commit=False, after_item=None):
 			runstate.log(directory, run_id, "export", None, f"complete: {count} items, {versions} versions, {errors} failed")
 
 			if config["persist"]["auto_commit"] and not no_commit:
-				gitsync.sync(root, machine, "export", count, config, run_id)
+				synced = gitsync.sync(root, machine, "export", count, config, run_id)
 		except Exception as exc:
 			# Exception messages can include transcript content or local paths.
 			state.update(last_error=f"export failed ({type(exc).__name__}); run af doctor", updated=paths.now())
@@ -273,4 +280,4 @@ def capture(config, root=None, no_commit=False, after_item=None):
 
 			raise RuntimeError(state["last_error"]) from None
 
-	return {"processed": count, "versions": versions, "failed": errors, "pending": state["pending_count"], "quarantined": state["quarantined_count"], "retained_only": state["retained_only_count"], "ignored": state["ignored_count"]}
+	return {"synced": synced, "processed": count, "versions": versions, "failed": errors, "pending": state["pending_count"], "quarantined": state["quarantined_count"], "retained_only": state["retained_only_count"], "ignored": state["ignored_count"]}

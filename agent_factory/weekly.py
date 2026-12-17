@@ -3,7 +3,7 @@
 import uuid
 from functools import partial
 
-from . import approvals, candidates, count, gitsync, ingest, inventory, paths, runstate, status, tags, triage, usage
+from . import approvals, candidates, claude, count, gitsync, ingest, inventory, paths, runstate, status, tags, triage, usage
 
 
 
@@ -86,15 +86,17 @@ def _finish(root, directory, run_id, succeeded):
 	previous = state.get("last_success", {})
 
 	if succeeded:
+		state.pop("weekly_error", None)
 		state["last_success"] = {**previous, "weekly": paths.now()}
-
-		runstate.atomic_json(state_path, state)
+	else:
+		state["weekly_error"] = "weekly incomplete; check the run log and resume"
+	runstate.atomic_json(state_path, state)
 
 	try:
 		return _step(directory, run_id, "status", partial(status.generate, root))
 	except Exception:
 		if succeeded:
-			runstate.atomic_json(state_path, {**runstate.read_json(state_path), "last_success": previous})
+			runstate.atomic_json(state_path, {**runstate.read_json(state_path), "last_success": previous, "weekly_error": "weekly status failed"})
 
 		raise
 
@@ -102,6 +104,7 @@ def _finish(root, directory, run_id, succeeded):
 
 def run(config, root, *, no_commit=False, limit=None) -> dict:
 
+	config = claude.routed(config)
 	machine = paths.machine_id()
 	directory = paths.machine_dir(root, machine)
 	run_id = uuid.uuid4().hex
@@ -147,7 +150,12 @@ def run(config, root, *, no_commit=False, limit=None) -> dict:
 			raise
 
 		state = runstate.read_json(directory / "state.json")
-		succeeded = not stopped and all(result[name] is not False for name in ("pull", "publish")) and result["ingest"].get("pushed") is not False and not state.get("approval_error")
+		failed = [name for name, outcome in result.items() if isinstance(outcome, dict) and outcome.get("failed")]
+		succeeded = not failed and not stopped and all(result[name] is not False for name in ("pull", "publish")) and result["ingest"].get("pushed") is not False and not state.get("approval_error")
+
+		if not succeeded:
+			result["incomplete"] = failed or [stopped or "publication"]
+			runstate.log(directory, run_id, "weekly", None, "incomplete: " + ", ".join(result["incomplete"]))
 
 		result["status"] = _finish(root, directory, run_id, succeeded)
 

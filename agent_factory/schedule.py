@@ -24,7 +24,7 @@ def definition(config, root):
 	# A logon trigger without a user means "any user" and needs admin rights; scope it to the current user.
 	user = f'{os.environ.get("USERDOMAIN", "")}\\{os.environ.get("USERNAME", "")}' if os.environ.get("USERNAME") else None
 
-	return {"name": "agent-factory-run", "command": "powershell.exe", "arguments": f'-NoProfile -ExecutionPolicy Bypass -File "{root / "af.ps1"}" run', "working_directory": str(root), "daily_time": time, "at_logon": settings["at_logon"], "ac_power_only": settings["ac_power_only"], "start_when_available": True, "user": user}
+	return {"name": "agent-factory-run", "command": "powershell.exe", "arguments": f'-NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -File "{root / "af.ps1"}" -Scheduled run', "working_directory": str(root), "daily_time": time, "at_logon": settings["at_logon"], "ac_power_only": settings["ac_power_only"], "start_when_available": True, "user": user}
 
 
 

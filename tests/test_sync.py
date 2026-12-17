@@ -156,6 +156,27 @@ class SyncTests(ExtractCase):
 
 
 
+	def test_portable_targets_require_explicit_paths_and_share_common_guidance(self):
+		self.config["sync"]["targets"] = list(render.PORTABLE_TARGETS)
+		self.config["sync"]["auto_apply"] = True
+		for agent in render.PORTABLE_TARGETS:
+			folder = self.user / agent
+			folder.mkdir(parents=True)
+			md = folder / "AGENTS.md"
+			md.write_text("Personal instructions\n", encoding="utf-8")
+			self.config["render"].update({agent + "_md": str(md), agent + "_skills": str(folder / "skills")})
+			self.assertFalse(render.block([{"agents": ["codex"]}], agent))
+		applied = reconcile.sync(self.config, self.root)
+		for agent in render.PORTABLE_TARGETS:
+			self.assertEqual(applied["targets"][agent]["status"], "synced")
+			folder = self.user / agent
+			text = (folder / "AGENTS.md").read_text(encoding="utf-8")
+			self.assertIn("Personal instructions", text)
+			self.assertIn("Show fresh test or build output", text)
+			self.assertTrue((folder / "skills" / "af-ui-checks" / "SKILL.md").is_file())
+		self.assertFalse(self.claude_md.exists())
+
+
 	def test_preview_default_then_opt_in_auto_apply_without_touching_user_checkout(self):
 
 		# Dirty local checkout must never be touched by remote reconciliation.

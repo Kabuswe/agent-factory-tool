@@ -94,6 +94,15 @@ class DataRepoTests(unittest.TestCase):
 
 
 
+	def test_existing_release_does_not_inherit_starter_skills(self):
+		folder = self.data / "guidance"
+		folder.mkdir(parents=True)
+		(folder / "core.md").write_text("# Existing", encoding="utf-8")
+		release.stamp(folder, None)
+		datarepo.create(self.data)
+		self.assertFalse((folder / "skills").exists())
+		self.assertTrue(release.verify(folder)[0])
+
 	def test_create_never_overwrites(self):
 		(self.data / "guidance").mkdir(parents=True)
 
@@ -132,6 +141,7 @@ class DataRepoTests(unittest.TestCase):
 
 
 	def test_init_writes_machine_data_outside_the_tool(self):
+		self.enterContext(patch("agent_factory.providers.probe"))
 		real_load = config.load
 
 		def settings(*args):

@@ -9,7 +9,7 @@ from . import count, paths, runstate, trace_events, trace_store, triage
 
 DEFAULT_LIMIT = 100
 MAX_SAMPLE = 1000
-RUN_BYTES = 256 * 2**20
+RUN_BYTES = trace_store.RUN_BYTES
 RUN_SECONDS = 60
 MIN_FREE_BYTES = 512 * 2**20
 
@@ -137,6 +137,7 @@ def summarize(rows):
 	raw = Counter(row["raw"] for row in rows)
 	coverage, events, sessions, feedback, errors = (Counter() for _ in range(5))
 	parents = set()
+	evidence = Counter()
 	current = 0
 	truncated = 0
 
@@ -159,6 +160,9 @@ def summarize(rows):
 
 		for event in trace["events"]:
 			events[f'{event["component_kind"]}.{event["event"]}'] += 1
+			for field in ("signal", "phase", "postcondition"):
+				if field in event:
+					evidence[f"{field}.{event[field]}"] += 1
 
 		if observations:
 			parents.add(count.parent_key(row["entry"]))
@@ -181,7 +185,7 @@ def summarize(rows):
 		"stale": sum(row["stale"] for row in rows), "truncated": truncated,
 		"retry_exhausted": sum(row["trace"] is None and row["attempts"] >= trace_store.MAX_ATTEMPTS for row in rows),
 		"helpers": sum(bool(row["entry"].get("is_helper")) for row in rows), "errors": dict(errors),
-		"coverage": dict(coverage), "events": dict(events), "sessions": dict(sessions), "feedback": dict(feedback),
+		"coverage": dict(coverage), "verification": dict(evidence), "events": dict(events), "sessions": dict(sessions), "feedback": dict(feedback),
 		"parents_with_events": len(parents),
 	}
 
@@ -199,6 +203,8 @@ def report(rows):
 			families[family].append(row)
 
 	return {
+		"raw_files": dict(Counter(row["raw"] for row in rows)),
+		"pending": sum(row["pending"] for row in rows),
 		"providers": {name: summarize(group) for name, group in sorted(providers.items())},
 		"families": {name: summarize(group) for name, group in sorted(families.items())},
 	}
@@ -227,12 +233,12 @@ def harvest(chosen, limit, cap, started):
 
 		byte_budget = RUN_BYTES - result["bytes_read"]
 
-		if row["signature"][0] >= byte_budget or byte_budget <= 0:
+		if row["signature"][0] > byte_budget or byte_budget <= 0:
 			result["stopped"] = "bytes"
 			break
 
 		key = row["key"]
-		status, size, payload = trace_store.process(row["path"], key["raw_sha256"], min(cap, byte_budget - 1))
+		status, size, payload = trace_store.process(row["path"], key["raw_sha256"], min(cap, byte_budget))
 		result["attempted"] += 1
 		result["bytes_read"] += size
 		outcomes[status] += 1
@@ -240,6 +246,7 @@ def harvest(chosen, limit, cap, started):
 		if status == "complete":
 			result["bytes_parsed"] += size
 			trace = {**key, **trace_events.extract(payload, key["provider"])}
+			del payload  # Release the parsed export before opening the next one.
 			trace_store.save(row["target"], trace)
 			row.update(trace=trace, stale=False, pending=False, error=None)
 			result["completed"] += 1
@@ -260,7 +267,7 @@ def run(config, root, *, report_only=False, sample_size=None, scan_limit=None):
 	home, local = trace_store.local_path(root)
 	machine = paths.machine_id()
 	directory = paths.machine_dir(root, machine)
-	cap = min(config["triage"]["max_raw_bytes"], trace_store.MAX_RAW_BYTES)
+	cap = trace_store.raw_limit(config)
 	limit = sample_size if sample_size is not None else DEFAULT_LIMIT if scan_limit is None else scan_limit
 	result = {"model_calls": 0, "raw_limit_bytes": cap}
 

@@ -91,6 +91,7 @@ class CaptureTests(unittest.TestCase):
 	def test_missing_tools_doctor_has_fixes(self):
 
 		settings = copy.deepcopy(self.config)
+		settings["models"] = dict(primary="codex", model="test", fallback="claude", fallback_model="haiku")
 
 		settings["claudex"]["command"] = [str(self.base / "missing")]
 
@@ -100,8 +101,7 @@ class CaptureTests(unittest.TestCase):
 
 		by_name = {row["check"]: row for row in checks}
 
-		# Codex is optional: a missing one only warns, since checks fall back to Claude.
-		for name, status in (("claudex", "fail"), ("codex", "warn"), ("claude", "fail"), ("git", "fail"), ("providers", "fail")):
+		for name, status in (("claudex", "fail"), ("codex", "fail"), ("claude", "fail"), ("git", "fail"), ("providers", "fail")):
 			self.assertEqual(by_name[name]["status"], status, name)
 
 			self.assertTrue(by_name[name]["fix"])
@@ -560,6 +560,25 @@ class CaptureTests(unittest.TestCase):
 
 
 
+	def test_capture_reports_unsuccessful_git_sync(self):
+		self.config["persist"]["auto_commit"] = True
+		with patch.object(gitsync, "sync", return_value=False):
+			self.assertIs(self.capture()["synced"], False)
+
+
+
+	def test_scheduler_reports_partial_jobs(self):
+		for task in (schedule.definition(self.config, self.root), schedule.weekly_definition(self.config, self.root)):
+			self.assertIn("-NonInteractive", task["arguments"])
+			self.assertIn("-Scheduled", task["arguments"])
+		with patch.object(paths, "data_root", return_value=self.root), patch.object(config, "load", return_value=self.config), contextlib.redirect_stdout(io.StringIO()):
+			with patch.object(af.weekly, "run", return_value={"incomplete": ["triage"]}):
+				self.assertEqual(af.main(["weekly", "--json"]), 1)
+			with patch.object(export, "capture", return_value={"failed": 1}), patch.object(af.reconcile, "sync", return_value={}):
+				self.assertEqual(af.main(["run", "--json"]), 1)
+
+
+
 	def test_run_calls_capture_then_status(self):
 		with patch.object(paths, "data_root", return_value=self.root), patch.object(config, "load", return_value=self.config), contextlib.redirect_stdout(io.StringIO()):
 			self.assertEqual(af.main(["run", "--json", "--no-commit"]), 0)
@@ -629,6 +648,21 @@ class CaptureTests(unittest.TestCase):
 		self.assertEqual(marked[0]["excluded"], "agent-factory")
 		self.assertNotIn("session-c", {entry["session_id"] for entry in triage.latest_entries(self.directory)})
 
+
+
+	def test_init_saves_choice_before_doctor(self):
+		self.enterContext(patch.object(paths, "data_root", return_value=self.root))
+		self.enterContext(patch.object(config, "load", return_value=self.config))
+		check = self.enterContext(patch.object(doctor, "check", return_value=[]))
+		with contextlib.redirect_stdout(io.StringIO()) as out:
+			self.assertEqual(af.main(["init", "--json", "--primary", "codex", "--model", "first", "--fallback", "gemini", "--fallback-model", "second", "--trace-max-mib", "64"]), 0)
+		expected = dict(primary="codex", model="first", fallback="gemini", fallback_model="second")
+		self.assertEqual(json.loads(out.getvalue())["models"], expected)
+		self.assertEqual(json.loads(out.getvalue())["raw_limit_bytes"], 64 * 2**20)
+		self.assertEqual(check.call_args.args[0]["skill_traces"]["max_raw_mib"], 64)
+		self.assertEqual(paths.read_toml(self.local / "config.toml")["skill_traces"]["max_raw_mib"], 64)
+		self.assertEqual(check.call_args.args[0]["models"], expected)
+		self.assertEqual(paths.read_toml(self.local / "config.toml")["models"], expected)
 
 
 	def test_init_only_previews_schedule(self):
@@ -702,6 +736,38 @@ class CaptureTests(unittest.TestCase):
 		self.assertEqual(named.command[5:], ["-lc", 'exec claudex "$@"', "claudex"])
 
 		self.assertEqual(default.timeout, 900)
+
+
+
+	def test_antigravity_upgrade_keeps_evidence_without_inventing_success(self):
+		from agent_factory import antigravity, trace_events
+
+		sid = "session-g"
+		path = self.base / "antigravity-brain" / sid / ".system_generated" / "logs" / "transcript.jsonl"
+		path.parent.mkdir(parents=True)
+		rows = [
+			{"type": "PLANNER_RESPONSE", "content": "Finished", "thinking": "PRIVATE_REASONING", "tool_calls": [{"name": "read_file", "args": {"path": "PRIVATE_PATH"}}]},
+			{"type": "GENERIC", "status": "ERROR", "content": "PRIVATE_OUTPUT", "media": ["PRIVATE_MEDIA"]},
+			{"type": "ERROR_MESSAGE", "error": "PRIVATE_ERROR"},
+		]
+		path.write_text("\n".join(map(json.dumps, rows)), encoding="utf-8")
+		old = antigravity.scan_row(sid, path)
+		old.pop("capture_version")
+		with patch.object(antigravity, "scan_row", return_value=old):
+			self.capture()
+		self.assertEqual(self.capture()["processed"], 1)
+		self.assertEqual(self.capture()["processed"], 0)
+		entry = next(e for e in reversed(self.ledger()) if e["provider"] == "gemini")
+		data = digest.load(digest.raw_path(entry))
+		self.assertEqual(data["records"][1]["status"], "ERROR")
+		self.assertEqual(data["records"][2]["error"], "PRIVATE_ERROR")
+		self.assertNotIn("PRIVATE_REASONING", str(data))
+		self.assertNotIn("PRIVATE_MEDIA", str(data))
+		self.assertEqual(digest.size(entry, self.config)["status"], "empty")
+		trace = trace_events.extract(data, "gemini")
+		self.assertEqual(trace["coverage"], "partial")
+		self.assertEqual([e["event"] for e in trace["events"]], ["invoked"])
+		self.assertNotIn("PRIVATE_", str(trace) + str(self.ledger()))
 
 
 

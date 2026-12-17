@@ -72,7 +72,7 @@ def generate(root=None):
 		entries = runstate.ledger(directory / "ledger.jsonl")
 		versions = {(row["provider"], row["session_id"], row["version"]) for row in entries}
 		summary = ", ".join(f"{sum(check['status'] == level for check in health)} {level}" for level in ("pass", "warn", "fail"))
-		failure = state.get("last_error") or state.get("git_error") or "none"
+		failure = state.get("last_error") or state.get("git_error") or state.get("weekly_error") or "none"
 		next_step = _next_step(state, failure)
 		queue = f"{state.get('pending_count', 0)} pending, {len(state.get('failed', {}))} failing, {state.get('quarantined_count', 0)} quarantined, {state.get('retained_only_count', 0)} off-disk, {state.get('ignored_count', 0)} non-session"
 		candidate_count = sum(1 for path in (directory / "candidates").glob("*.md") if path.is_file())

@@ -143,6 +143,8 @@ def remaining(config, directory):
 def baseline(config, root=None, n=None, no_commit=False, everything=False, *, lock=True):
 
 	root = root or paths.data_root()
+	if everything or "models" in config:
+		config = claude.routed(config)
 	settings = config["triage"]
 	n = n or settings["sample_size"]
 	machine = paths.machine_id()
@@ -167,18 +169,28 @@ def baseline(config, root=None, n=None, no_commit=False, everything=False, *, lo
 
 		chosen = remaining(config, directory) if everything else sample(config, directory, n, meta)
 
-		if not meta.get("usage_before"):
+		if everything and "_route" in config and all(has_facet(entry) for entry in chosen):
+			result["skipped_resume"] = len(chosen)
+			runstate.log(directory, run_id, "triage", None, "complete: no pending sessions")
+			return result
 
-			try:
-				before = claude.probe(config)
-			except claude.CallFailed as exc:
-				raise RuntimeError(f"triage could not reach claude ({exc}); check claude login") from None
+		if not meta.get("usage_before") or "_route" in config:
 
-			# Without plan meters the calls would be billed to an API key, not the subscription.
-			if not before["windows"]:
-				raise RuntimeError("claude reported no plan meters; sign in with your Claude subscription rather than an API key (unset ANTHROPIC_API_KEY)")
+			before = {"windows": None}
+			if "models" not in config and not config.get("_route", {}).get("reason"):
+				try:
+					before = claude.probe(config)
+					if not before["windows"]:
+						raise claude.CallFailed("NoPlanMeters")
+				except (claude.CallFailed, claude.LimitReached) as exc:
+					if not claude.use_fallback(config, exc):
+						if isinstance(exc, claude.LimitReached):
+							raise
+						if str(exc) == "NoPlanMeters":
+							raise RuntimeError("claude reported no plan meters; sign in with your Claude subscription rather than an API key (unset ANTHROPIC_API_KEY)") from None
+						raise RuntimeError(f"triage could not reach claude ({exc}); check claude login") from None
 
-			meta = {"model": settings["model"], "prompt_version": settings["prompt_version"], "seed": machine, "usage_before": before["windows"], "usage_after": None, "started": paths.now(), "finished": None, "stopped": None}
+			meta = {"model": config.get("models", {}).get("model", settings["model"]), "prompt_version": settings["prompt_version"], "seed": machine, "usage_before": before["windows"], "usage_after": None, "started": paths.now(), "finished": None, "stopped": None}
 
 			if not everything:
 				meta["sample"] = [[entry["provider"], entry["session_id"]] for entry in chosen]
@@ -191,6 +203,7 @@ def baseline(config, root=None, n=None, no_commit=False, everything=False, *, lo
 		meta.update(stopped=None, finished=None)
 
 		consecutive = 0
+		models = set()
 
 		for entry in chosen:
 
@@ -207,6 +220,10 @@ def baseline(config, root=None, n=None, no_commit=False, everything=False, *, lo
 			runstate.atomic_json(directory / "state.json", state)
 
 			text, truncated = digest.build(digest.load(digest.raw_path(entry)), config)
+
+			if not text:
+				# A saved sample can now point to a newer, context-free export.
+				continue
 
 			row = {"ts": paths.now(), "run_id": run_id, "provider": entry["provider"], "session_id": entry["session_id"], "ledger_version": entry["version"], "digest_chars": len(text), "truncated": truncated, "input_tokens": 0, "cache_creation_input_tokens": 0, "cache_read_input_tokens": 0, "output_tokens": 0, "cost_usd": 0.0, "duration_ms": 0, "outcome": "ok"}
 
@@ -251,9 +268,18 @@ def baseline(config, root=None, n=None, no_commit=False, everything=False, *, lo
 
 			consecutive = 0
 
-			facet = {**call["output"], "provider": entry["provider"], "session_id": entry["session_id"], "project_label": entry.get("project_label"), "machine": machine, "ledger_version": entry["version"], "model": settings["model"], "prompt_version": settings["prompt_version"]}
+			facet = {**call["output"], "provider": entry["provider"], "session_id": entry["session_id"], "project_label": entry.get("project_label"), "machine": machine, "ledger_version": entry["version"], "model": call.get("model", settings["model"]), "prompt_version": settings["prompt_version"]}
 
+			if "provider" in call:
+				facet["evaluator"] = call["provider"]
+				meta["usage_after"] = call["windows"]
+			models.add(facet["model"])
 			runstate.atomic_json(facet_path(entry), facet)
+
+			if "provider" in call:
+				row.update(model=call["model"], evaluator=call["provider"])
+			if "codex_tokens" in call:
+				row.update(model=call["model"], codex_tokens=call["codex_tokens"])
 
 			row.update({name: call[name] for name in ("input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens", "output_tokens", "cost_usd", "duration_ms")})
 
@@ -265,7 +291,9 @@ def baseline(config, root=None, n=None, no_commit=False, everything=False, *, lo
 
 			result["total_cost_usd"] += call["cost_usd"]
 
-		if result["stopped"] == "cap":
+		if "models" in config:
+			meta["usage_before"] = config["_route"].get("usage_before")
+		elif result["stopped"] == "cap" or config.get("_route", {}).get("reason"):
 			meta["usage_after"] = None
 		else:
 			try:
@@ -273,13 +301,15 @@ def baseline(config, root=None, n=None, no_commit=False, everything=False, *, lo
 			except (claude.CallFailed, claude.LimitReached):
 				meta["usage_after"] = None
 
+		if models:
+			meta["model"] = next(iter(models)) if len(models) == 1 else "mixed"
 		meta["finished"] = paths.now()
 
 		runstate.atomic_json(meta_path, meta)
 
 		state.update(current=None, updated=paths.now())
 
-		if result["stopped"] is None:
+		if result["stopped"] is None and not result["failed"]:
 			state["last_success"]["triage"] = paths.now()
 
 		runstate.atomic_json(directory / "state.json", state)

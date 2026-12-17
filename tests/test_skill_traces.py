@@ -341,14 +341,18 @@ class LocalCache(unittest.TestCase):
 				entry, _ = self.entry(provider, f"s-{index}")
 				runstate.atomic_json(triage.facet_path(entry), {"ledger_version": 1, "user_corrections": index, "outcome": "achieved"})
 
-		run = self.harvest(sample_size=7)
-		self.assertEqual(run["scan"]["selected"], 7)
+		size = len(trace_events.PROVIDERS) + 2
+		with self.assertRaisesRegex(RuntimeError, "to include every available provider"):
+			self.harvest(sample_size=len(trace_events.PROVIDERS) - 1)
+
+		run = self.harvest(sample_size=size)
+		self.assertEqual(run["scan"]["selected"], size)
 		self.assertTrue(all(group["current"] >= 1 for group in run["providers"].values()))
 
 		with patch.object(trace_store, "process", side_effect=AssertionError("raw opened")), patch.object(trace_store, "save", side_effect=AssertionError("plan rewritten")):
-			run = self.harvest(sample_size=7)
+			run = self.harvest(sample_size=size)
 
-		self.assertEqual(run["scan"]["cache_hits"], 7)
+		self.assertEqual(run["scan"]["cache_hits"], size)
 		self.assertEqual(run["scan"]["bytes_read"], 0)
 
 
@@ -365,6 +369,45 @@ class LocalCache(unittest.TestCase):
 		self.assertEqual(second["providers"]["codex"]["parents_with_events"], 1)
 		self.assertEqual(second["providers"]["codex"]["pending"], 1)
 
+
+
+	def test_trace_limit_preview_and_scan(self):
+		self.entry(data=b"{}" + b" " * (16 * 2**20))
+		report = self.harvest(report_only=True)
+		self.assertEqual(report["providers"]["codex"]["raw"], {"oversize": 1})
+		self.assertEqual(report["raw_files"], {"oversize": 1})
+		self.assertEqual(report["pending"], 0)
+		with patch.object(trace_store, "process", side_effect=AssertionError("raw opened")):
+			code, output, errors = self.cli("--report", "--trace-max-mib", "32")
+		self.assertEqual((code, errors), (0, ""))
+		self.assertEqual(json.loads(output)["providers"]["codex"]["pending"], 1)
+		self.assertEqual(json.loads(output)["raw_files"], {"available": 1})
+		self.assertEqual(json.loads(output)["pending"], 1)
+		self.assertEqual(self.settings["skill_traces"]["max_raw_mib"], 16)
+		self.assertFalse(self.cache().exists())
+		self.settings["skill_traces"]["max_raw_mib"] = 32
+		self.assertEqual(self.harvest()["scan"]["completed"], 1)
+		self.settings["triage"]["max_raw_bytes"] = 512
+		self.assertEqual(self.harvest(report_only=True)["raw_limit_bytes"], 512)
+		self.assertEqual(self.harvest()["scan"]["cache_hits"], 1)
+
+
+	def test_trace_limit_bounds_and_run_boundary(self):
+		for value in (True, 0, "16", 1.1, 257):
+			self.settings["skill_traces"]["max_raw_mib"] = value
+			with self.assertRaisesRegex(RuntimeError, "max_raw_mib"):
+				self.harvest(report_only=True)
+		self.settings["skill_traces"]["max_raw_mib"] = 256
+		entry, path = self.entry()
+		size = path.stat().st_size
+		self.assertEqual(trace_store.process(path, entry["sha256"], size - 1), ("oversize", size - 1, None))
+		with patch.object(skill_traces, "RUN_BYTES", size):
+			result = self.harvest()
+		self.assertEqual(result["scan"]["bytes_read"], size)
+		self.assertEqual(result["scan"]["completed"], 1)
+		self.settings["triage"]["max_raw_bytes"] = -1
+		with self.assertRaisesRegex(RuntimeError, "triage.max_raw_bytes"):
+			self.harvest(report_only=True)
 
 
 	def test_run_byte_and_time_budgets(self):

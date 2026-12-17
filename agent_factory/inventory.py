@@ -405,7 +405,10 @@ def _refresh(config, root, machine, directory, run_id):
 		if summaries:
 			_write_inventory(path, rows)
 
-		metrics.update(model=model, input_tokens=sum(call[field] for field in ("input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens")), outcome="ok" if len(summaries) == len(batch) else "partial")
+		if "codex_tokens" in call:
+			metrics["codex_tokens"] = call["codex_tokens"]
+
+		metrics.update(model=call.get("model", model), input_tokens=sum(call[field] for field in ("input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens")), outcome="ok" if len(summaries) == len(batch) else "partial")
 
 		return metrics
 
@@ -417,6 +420,9 @@ def _refresh(config, root, machine, directory, run_id):
 	result["entries"] = len(rows)
 
 	result["unsummarised"] += len(remaining)
+
+	if stage_result["failed"]:
+		result["failed"] = stage_result["failed"]
 
 	if stage_result["stopped"]:
 		result["stopped"] = stage_result["stopped"]

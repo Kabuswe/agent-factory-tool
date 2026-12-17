@@ -6,6 +6,7 @@ import re
 from datetime import datetime, timezone
 from pathlib import Path
 
+CAPTURE_VERSION = 2
 USER_WRAP = re.compile(r"^\s*<USER_REQUEST>\s*(.*?)\s*</USER_REQUEST>\s*$", re.DOTALL)
 
 
@@ -42,6 +43,7 @@ def scan_row(session_id: str, path: Path) -> dict:
 		"session_id": session_id,
 		"file_path": str(path),
 		"message_count": stat.st_size,
+		"capture_version": CAPTURE_VERSION,
 		"date": modified,
 		"last_activity": modified,
 		"duration_ms": stat.st_mtime_ns,
@@ -56,6 +58,7 @@ def scan_row(session_id: str, path: Path) -> dict:
 def export_session(session_id: str, path: Path) -> tuple[bytes, dict]:
 
 	messages = []
+	records = []
 	models = set()
 	timestamps = []
 
@@ -70,6 +73,10 @@ def export_session(session_id: str, path: Path) -> tuple[bytes, dict]:
 			timestamps.append(timestamp)
 
 		kind = row.get("type")
+		# Keep tool evidence locally. Never retain planner thinking, system prompts or media.
+		if kind in ("USER_INPUT", "PLANNER_RESPONSE", "GENERIC", "ERROR_MESSAGE"):
+			fields = ("type", "step_index", "created_at", "status", "content", "model", "tool_calls", "error", "truncated_fields")
+			records.append({key: row[key] for key in fields if key in row})
 
 		if kind == "USER_INPUT" and isinstance(row.get("content"), str) and row["content"].strip():
 
@@ -87,7 +94,7 @@ def export_session(session_id: str, path: Path) -> tuple[bytes, dict]:
 			if isinstance(row.get("content"), str) and row["content"].strip():
 				messages.append({"role": "assistant", "text": row["content"].strip(), "timestamp": timestamp or ""})
 
-	payload = {"provider": "gemini", "session_id": session_id, "normalized_messages": messages}
+	payload = {"provider": "gemini", "session_id": session_id, "normalized_messages": messages, "records": records, "capture_version": CAPTURE_VERSION}
 	raw = json.dumps(payload, ensure_ascii=False).encode("utf-8")
 	meta = {
 		"provider": "gemini",

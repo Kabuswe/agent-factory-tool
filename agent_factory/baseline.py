@@ -18,7 +18,8 @@ def ok_rows(rows):
 	# A session retried after a failure counts once, by its successful call.
 	for row in rows:
 
-		if row.get("outcome") == "ok":
+		# Codex reports plan tokens, not a Claude-equivalent dollar amount.
+		if row.get("outcome") == "ok" and "codex_tokens" not in row and row.get("evaluator", "claude") == "claude":
 			latest[(row.get("provider"), row.get("session_id"))] = row
 
 	return list(latest.values())
@@ -104,17 +105,45 @@ def scale(cost, delta, measured):
 
 
 
+def routed_rows(config, directory):
+	"""Use local measurements for the selected models without mixing pricing schemes."""
+	if "models" not in config:
+		return None
+	from . import models
+
+	targets = models.plan(config)
+	if all(provider == "claude" for provider, _ in targets):
+		return None
+	latest = {}
+	for row in runstate.ledger(directory / "triage-calls.jsonl"):
+		if row["outcome"] == "ok" and (row.get("evaluator"), row.get("model")) in targets:
+			latest[(row["provider"], row["session_id"])] = row
+	return latest
+
+
+
 def estimate(config, root=None):
 
 	root = root or paths.data_root()
 	machine = paths.machine_id()
 	directory = paths.machine_dir(root, machine)
+	sizes = [digest.size(entry, config) for entry in triage.latest_entries(directory)]
+	billed = [size for size in sizes if size["status"] in BILLED]
+	selected = routed_rows(config, directory)
+	if selected is not None:
+		durations = [row["duration_ms"] for row in selected.values()]
+		result = {"fit_from": machine if durations else None, "sessions": len(sizes),
+			"by_status": dict(Counter(size["status"] for size in sizes)),
+			"chars_total": sum(size["chars"] for size in billed), "cost_usd": None,
+			"five_hour_windows": None, "seven_day_share": None,
+			"hours": round(statistics.fmean(durations) * len(billed) / 3600000, 2) if durations else None}
+		runstate.atomic_json(directory / "triage-estimate.json", result)
+		return result
+
 	fit_from, rows, meta = source(root, machine)
 	model = fit(rows)
 	measured = sample_cost(rows, meta)
 	deltas = window_delta(meta.get("usage_before"), meta.get("usage_after"))
-	sizes = [digest.size(entry, config) for entry in triage.latest_entries(directory)]
-	billed = [size for size in sizes if size["status"] in BILLED]
 	cost = sum(model["intercept"] + model["per_char"] * size["chars"] for size in billed)
 	mean_ms = statistics.fmean(row["duration_ms"] for row in rows)
 	result = {"fit_from": fit_from, "sessions": len(sizes), "by_status": dict(Counter(size["status"] for size in sizes)), "chars_total": sum(size["chars"] for size in billed), "cost_usd": round(cost, 4), "five_hour_windows": scale(cost, deltas["five_hour"], measured), "seven_day_share": scale(cost, deltas["seven_day"], measured), "hours": round(mean_ms * len(billed) / 3600000, 2)}
@@ -145,6 +174,22 @@ def report(config, root=None):
 	machine = paths.machine_id()
 	directory = paths.machine_dir(root, machine)
 	rows = runstate.ledger(directory / "triage-calls.jsonl")
+	selected = routed_rows(config, directory)
+	if selected is not None:
+		forecast = estimate(config, root)
+		groups = Counter((row["evaluator"], row["model"]) for row in selected.values())
+		tokens = sum(row.get("codex_tokens", 0) for row in selected.values())
+		ms = sum(row["duration_ms"] for row in selected.values())
+		lines = [f"# Triage on {machine}", "", f"{len(selected)} sessions completed with the configured models.",
+			f"Recorded call time {ms / 1000:,.1f} s. Recorded Codex tokens {tokens:,}.", ""]
+		lines.extend(f"- {name} / {model} completed {n} sessions" for (name, model), n in sorted(groups.items()))
+		lines += ["", f"The full backlog contains {forecast['sessions']} sessions and {forecast['chars_total']:,} digest characters.",
+			"Dollar and plan usage estimates are unavailable for this selection.", ""]
+		path = directory / "triage-report.md"
+		path.write_text("\n".join(lines), encoding="utf-8", newline="\n")
+		return {"path": str(path.relative_to(root)), "sessions": len(selected), "codex_tokens": tokens,
+			"cost_usd": None, "estimate_cost_usd": None, "five_hour_windows": None, "seven_day_share": None}
+
 	good = ok_rows(rows)
 
 	if not good:

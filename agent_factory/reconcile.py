@@ -49,7 +49,7 @@ def _desired_for_target(source: Path, agent: str) -> tuple[str, dict[str, str]]:
 
 	rules = guidance.core_rules(source)
 	desired_block = render.block(rules, agent)
-	desired_skills = {f"{render.PREFIX}{skill['name']}": render._skill_text(source / "skills" / skill["name"] / "SKILL.md", skill["name"]) for skill in guidance.skills(source)} if agent in guidance.SKILL_AGENTS else {}
+	desired_skills = {f"{render.PREFIX}{skill['name']}": render._skill_text(source / "skills" / skill["name"] / "SKILL.md", skill["name"]) for skill in guidance.skills(source)} if agent in guidance.SKILL_AGENTS + render.PORTABLE_TARGETS else {}
 
 	return desired_block, desired_skills
 
@@ -179,7 +179,7 @@ def _apply_bundle(config: dict, root: Path, source: Path, manifest: dict, items_
 	state = runstate.read_json(state_path)
 	installed = state.get("installed") or {}
 	render_settings = config.get("render", {})
-	requested = config.get("sync", {}).get("targets", list(MANAGED_TARGETS))
+	requested = config.get("sync", {}).get("targets", list(guidance.SKILL_AGENTS))
 	backup_root = paths.home() / "backups" / ("sync-" + datetime.now().strftime("%Y%m%d-%H%M%S"))
 	targets_report = {}
 	any_applied = False

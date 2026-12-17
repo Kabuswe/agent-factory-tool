@@ -474,7 +474,11 @@ def run(config, root, *, lock=True) -> dict:
 			first = next(jobs, None)
 
 			if first is not None:
-				stage.run_items(config, root, "ingest-judge", chain((first,), jobs), lambda job: job[1](), lambda job: job[0], resume=False, lock=False, state_directory=directory)
+				judged = stage.run_items(config, root, "ingest-judge", chain((first,), jobs), lambda job: job[1](), lambda job: job[0], resume=False, lock=False, state_directory=directory)
+
+				for field in ("failed", "stopped"):
+					if judged.get(field):
+						ingest.result[field] = judged[field]
 
 			ingest.save()
 

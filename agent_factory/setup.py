@@ -6,9 +6,10 @@ import os
 import re
 import secrets
 import subprocess
+import sys
 from pathlib import Path, PureWindowsPath
 
-from . import paths, runstate
+from . import config, models, paths, runstate, trace_store
 
 DEFAULT_SALT = "agent-factory"
 SALT_CHECK = "salt-check.json"
@@ -20,6 +21,45 @@ SESSION_DIRS = {
 	"copilot": [".copilot/session-state"],
 	"copilot-vscode": ["AppData/Roaming/Code/User/workspaceStorage", "AppData/Roaming/Code/User/globalStorage/emptyWindowChatSessions"],
 }
+
+
+
+def preferences(settings, args):
+	"""Collect both choices before writing either to the local configuration."""
+	if getattr(args, "ink", False):
+		from . import onboarding
+
+		choice, limit = onboarding.collect(settings, args)
+		trace_store.raw_limit(settings, limit)
+		models.remember(choice, skill_traces={"max_raw_mib": limit})
+		return choice, limit
+	options = models.changes(args)
+	interactive = not (args.json or options or args.trace_max_mib is not None) and sys.stdin.isatty() and sys.stdout.isatty()
+	if "models" in settings and not options:
+		models.plan(settings)
+		choice = {"fallback": "none", **settings["models"]}
+	else:
+		choice = models.choose(settings, options, interactive=interactive)
+
+	limit = args.trace_max_mib
+	if limit is None:
+		limit = settings["skill_traces"]["max_raw_mib"]
+		local = paths.home() / "config.toml"
+		if interactive and (not local.exists() or "max_raw_mib" not in paths.read_toml(local).get("skill_traces", {})):
+			print("Larger local trace files need more memory and time. This does not change model prompts.")
+			try:
+				answer = input(f"Maximum MiB per trace file (1-{trace_store.MAX_RAW_MIB}) [{limit}]: ").strip()
+			except EOFError:
+				raise RuntimeError("Setup cancelled. Use --trace-max-mib for unattended setup.") from None
+			if answer:
+				try:
+					limit = int(answer)
+				except ValueError:
+					raise RuntimeError("Enter a whole number of MiB for the trace limit.") from None
+
+	trace_store.raw_limit(settings, limit)
+	models.remember(choice, skill_traces={"max_raw_mib": limit})
+	return choice, limit
 
 
 

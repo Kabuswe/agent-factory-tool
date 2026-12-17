@@ -46,7 +46,7 @@ def find_exe(config) -> str | None:
 
 
 
-def run(config, prompt, schema, cwd) -> dict:
+def run(config, prompt, schema, cwd, *, isolated=False, timeout=None) -> dict:
 
 	executable = find_exe(config)
 	settings = config["extract"]
@@ -64,10 +64,13 @@ def run(config, prompt, schema, cwd) -> dict:
 			schema_path = Path(temporary) / "schema.json"
 			args = prefix + ["exec", "--ephemeral", "--skip-git-repo-check", "-m", settings["codex_model"], "-c", "model_reasoning_effort=medium", "-s", "read-only", "-C", str(cwd), "-o", str(output_path), "--output-schema", str(schema_path), "-"]
 
+			if isolated:
+				args[-1:-1] = ["--ignore-user-config", "--ignore-rules", "--disable", "apps", "--disable", "shell_tool", "-c", 'web_search="disabled"']
+
 			schema_path.write_text(json.dumps(schema), encoding="utf-8")
 
 			started = time.monotonic()
-			completed = subprocess.run(args, input=prompt.encode("utf-8"), capture_output=True, timeout=config["triage"]["timeout_s"] * 5, creationflags=creationflags)
+			completed = subprocess.run(args, input=prompt.encode("utf-8"), capture_output=True, timeout=timeout if timeout is not None else config["triage"]["timeout_s"] * 5, creationflags=creationflags)
 			duration_ms = int((time.monotonic() - started) * 1000)
 
 			if completed.returncode:
@@ -79,6 +82,8 @@ def run(config, prompt, schema, cwd) -> dict:
 
 				raise CallFailed(f"Exit{completed.returncode}")
 
+			if not output_path.is_file():
+				raise CallFailed("NoStructuredOutput")
 			output = json.loads(output_path.read_text(encoding="utf-8"))
 
 	except (OSError, subprocess.TimeoutExpired, ValueError) as exc:

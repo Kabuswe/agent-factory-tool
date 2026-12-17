@@ -4,9 +4,12 @@ import hashlib
 import re
 from collections import defaultdict
 
-PROVIDERS = {"claude": "claude", "codex": "codex", "copilot": "copilot", "copilot-vscode": "copilot"}
+from . import verification
+
+IMPORTS = ("opencode", "grok", "hermes")
+PROVIDERS = {**{k: k for k in IMPORTS}, "claude": "claude", "codex": "codex", "copilot": "copilot", "copilot-vscode": "copilot", "gemini": "gemini"}
 KINDS = {"skill", "tool", "plugin_tool"}
-EVENTS = {"selected", "read_requested", "invoked", "returned", "succeeded", "failed", "loaded"}
+EVENTS = {"selected", "read_requested", "invoked", "returned", "succeeded", "failed", "rejected", "loaded"}
 FEEDBACK = {
 	"this works.": "accepted", "this works, thanks.": "accepted",
 	"this doesn't work.": "rejected", "this does not work.": "rejected",
@@ -18,7 +21,7 @@ ATTRIBUTION_VERSION = 1
 COMPONENT = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.:-]{0,159}")
 MCP_NAME = re.compile(r"mcp__[A-Za-z0-9_.-]+__[A-Za-z0-9_.-]+")
 SKILL_PATH = re.compile(
-	r"(?:^|/)\.(?:claude|codex|agents)/skills/([A-Za-z0-9][A-Za-z0-9_-]{0,95})/SKILL\.md$", re.I,
+	r"(?:^|/)(?:\.(?:claude|codex|agents|grok|hermes)|\.config/opencode|\.opencode)/skills/([A-Za-z0-9][A-Za-z0-9_-]{0,95})/SKILL\.md$", re.I,
 )
 
 
@@ -70,6 +73,7 @@ class Scan:
 	def __init__(self):
 		self.events = []
 		self.calls = {}
+		self.names = {}
 		self.conflicts = set()
 		self.results = {}
 		self.outputs = {}
@@ -138,23 +142,24 @@ class Scan:
 
 
 
-	def result(self, call_id, ref, event):
+	def result(self, call_id, ref, event, provider=None, output=None):
 		if call_id is None:
 			self.partial = True
 			return
 
+		event, details = verification.evidence(provider, self.names.get(call_id, ""), event, output)
 		previous = self.results.get(call_id)
 
 		if previous is None:
-			self.results[call_id] = (ref, event)
-		elif previous[1] != event:
-			self.results[call_id] = (previous[0], "returned")
+			self.results[call_id] = (ref, event, details)
+		elif previous[1:] != (event, details):
+			self.results[call_id] = (previous[0], "returned", {})
 			self.partial = True
 
 
 
 	def finish(self, provider):
-		for call_id, (ref, result) in self.results.items():
+		for call_id, (ref, result, details) in self.results.items():
 			call = self.calls.get(call_id)
 
 			if call is None or call_id in self.conflicts:
@@ -163,7 +168,9 @@ class Scan:
 
 			identity = call["component_kind"], call["component_id"]
 			event = "loaded" if result == "succeeded" and call["event"] == "read_requested" else result
-			self.emit(ref, identity, event, call_ref=call["ref"])
+			self.emit(ref, identity, event, call_ref=call["ref"], **details)
+
+		self.events.sort(key=lambda event: tuple(event["ref"].get(k, 0) for k in ("part", "index", "request", "item")))
 
 		replies = defaultdict(dict)
 
@@ -223,6 +230,8 @@ def claude(scan, record, ref):
 			name, args = block.get("name"), obj(block.get("input"))
 			identity = skill_read(args.get("file_path")) if name == "Read" else None
 			call_id = native_id(block.get("id"))
+			if call_id and isinstance(name, str):
+				scan.names[call_id] = name
 
 			if identity:
 				scan.call(call_id, block_ref, identity, "read_requested")
@@ -231,7 +240,7 @@ def claude(scan, record, ref):
 				scan.call(call_id, block_ref, skill or component(name))
 		elif kind == "tool_result" and role == "user":
 			has_tools = True
-			scan.result(native_id(block.get("tool_use_id")), block_ref, outcome(block.get("is_error"), error=True))
+			scan.result(native_id(block.get("tool_use_id")), block_ref, outcome(block.get("is_error"), error=True), "claude", block.get("content"))
 
 	if isinstance(blocks, str):
 		text_refs = [blocks] if blocks.strip() else []
@@ -266,9 +275,10 @@ def codex(scan, record, ref):
 
 	if kind in ("function_call", "custom_tool_call"):
 		scan.call(call_id, ref, component(payload.get("name")))
+		if call_id and isinstance(payload.get("name"), str):
+			scan.names[call_id] = payload["name"]
 	elif kind in ("function_call_output", "custom_tool_call_output"):
-		# The output envelope can contain arbitrary text. Its presence records a return.
-		scan.result(call_id, ref, "returned")
+		scan.result(call_id, ref, "returned", "codex", payload.get("output"))
 
 
 
@@ -318,7 +328,20 @@ def vscode(scan, record, ref):
 
 
 
-PARSERS = {"claude": claude, "codex": codex, "copilot": copilot, "copilot-vscode": vscode}
+def gemini(scan, record, ref):
+	if record.get("type") != "PLANNER_RESPONSE":
+		return
+
+	scan.native = True
+	# Antigravity's GENERIC rows have no stable link to tool calls. DONE on
+	# the planner step is not proof that an individual tool succeeded.
+	scan.partial = True
+	for index, call in scan.items(record.get("tool_calls", [])):
+		scan.call(None, {**ref, "item": index}, component(call.get("name")))
+
+
+
+PARSERS = {**dict.fromkeys(IMPORTS, claude), "gemini": gemini, "claude": claude, "codex": codex, "copilot": copilot, "copilot-vscode": vscode}
 
 
 

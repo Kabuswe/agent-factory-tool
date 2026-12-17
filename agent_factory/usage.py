@@ -44,7 +44,7 @@ def collect(config, root, *, today=None) -> dict:
 	cutoff = ((today or date.today()) - timedelta(days=KEEP_DAYS)).isoformat()
 	skill_ids = _skill_ids(root)
 	home, local = trace_store.local_path(root)
-	cap = min(config["triage"]["max_raw_bytes"], trace_store.MAX_RAW_BYTES)
+	cap = trace_store.raw_limit(config)
 	traced, skills, providers = set(), {}, {}
 
 	for row in skill_traces.inspect(directory, home, local, machine, cap):

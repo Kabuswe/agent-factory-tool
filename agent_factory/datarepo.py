@@ -66,6 +66,7 @@ def create(path) -> dict:
 
 	tool_repo, tool_ref = _tool_identity()
 	created = []
+	existing_guidance = (path / "guidance" / "release.json").exists()
 
 	for source in sorted(TEMPLATE.rglob("*")):
 
@@ -73,6 +74,9 @@ def create(path) -> dict:
 			continue
 
 		relative = source.relative_to(TEMPLATE)
+		# A starter skill would invalidate an existing release digest.
+		if existing_guidance and relative.parts[0] == "guidance":
+			continue
 		target = path / relative
 
 		if target.exists():

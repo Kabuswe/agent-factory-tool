@@ -14,6 +14,8 @@ END = "<!-- agent-factory:end -->"
 PREFIX = "af-"
 # Agent, always-on file setting, skills folder setting.
 TARGETS = (("claude", "claude_md", "claude_skills"), ("codex", "codex_md", "codex_skills"), ("gemini", "gemini_md", "gemini_skills"))
+PORTABLE_TARGETS = ("opencode", "grok", "hermes")
+TARGETS += tuple((key, key + "_md", key + "_skills") for key in PORTABLE_TARGETS)
 NAME = re.compile(r"^name:.*$", re.MULTILINE)
 
 
@@ -25,7 +27,8 @@ def _expand(value):
 
 def block(rules, agent) -> str:
 
-	own = [rule for rule in rules if agent in rule["agents"]]
+	required = set(guidance.SKILL_AGENTS) if agent in PORTABLE_TARGETS else {agent}
+	own = [rule for rule in rules if required.issubset(rule["agents"])]
 
 	if not own:
 		return ""

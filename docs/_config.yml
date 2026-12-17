@@ -33,8 +33,10 @@ defaults:
     values: {title: Home, nav_order: 1, permalink: /}
   - scope: {path: setup.md}
     values: {title: Setup and operations, nav_order: 2}
+  - scope: {path: model-routes.md}
+    values: {title: Models and fallbacks, nav_order: 3}
   - scope: {path: spec.md}
-    values: {title: Design notes, nav_order: 3}
+    values: {title: Design notes, nav_order: 4}
 
 # GitHub Pages turns most of these on by default; listing them makes local builds match.
 plugins:

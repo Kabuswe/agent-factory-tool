@@ -9,12 +9,13 @@
 | Raw transcripts, session records, paths, command output | Stay on each machine under `~/.agent-factory/`. Never in git |
 | Session IDs, dates, counts, models, salted project hashes | Your private data repo |
 | Short evidence summaries and drafted rules | Your private data repo, after a privacy check |
-| Session text sent for triage, tagging and drafting | Your own Claude Code and Codex, under your account and plan |
+| Session text used for analysis, drafting and verification | Your [selected model providers](docs/model-routes.md), including any fallback that takes over |
+| Optional [Raven-1 review](docs/setup.md#connect-raven-1-through-openrouter) | OpenRouter receives derived event labels and categories when you choose to send a review |
 
 - Keep your data repo **private**.
 - Never commit `~/.agent-factory/config.toml`: it holds your salt.
-- agent-factory's own model calls are never captured or analysed.
-- Drafting reads transcripts with read-only file tools. A transcript could contain text written to steer a model, so review every approval PR before merging.
+- Check the history and retention settings of each selected CLI and provider before analyzing private sessions.
+- A transcript could contain text written to steer a model. Review proposed guidance and evidence summaries before merging.
 
 ## Report a problem
 
